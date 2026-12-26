@@ -344,7 +344,7 @@ POWERUPS = {
 # Copy a block to add a new code, or delete a block to remove one.
 # Every reward field is optional — set it to 0 / {} for none:
 #   "money":         casino cash added to their balance
-#   "vbucks":        V-Bucks added (from the lootbox)
+#   "vbucks":        a V-Bucks CARD of this amount (e.g. 1000)
 #   "pirate_tokens": Pirate Tokens added (worth $50,000 each)
 #   "free_lootboxes": free lootbox spins added
 #   "powerups":      {"powerup_id": count} — ids: double_profit,
@@ -375,7 +375,8 @@ PROMO_CODES = {
 # 🎁 LOOTBOX — EDIT THESE TOO!
 # =====================================================
 # One spin costs LOOTBOX_COST. Prizes are picked by weight
-# (higher weight = more common). Types: "vbucks", "money",
+# (higher weight = more common). Types: "vbucks" (a V-Bucks card),
+# "money",
 # "powerup" (random power-up), "pirate_token".
 LOOTBOX_COST = 5000000  # $5 million per spin
 # =====================================================
@@ -387,9 +388,9 @@ COMMUNITY_MILESTONE_WINS = 100
 COMMUNITY_MILESTONE_REWARD = "a free lootbox spin for everyone"
 
 LOOTBOX_PRIZES = [
-    {"label": "1,000 V-Bucks", "type": "vbucks", "amount": 1000, "weight": 40},
-    {"label": "5,000 V-Bucks", "type": "vbucks", "amount": 5000, "weight": 25},
-    {"label": "13,000 V-Bucks", "type": "vbucks", "amount": 13000, "weight": 10},
+    {"label": "1,000 V-Bucks Card", "type": "vbucks", "amount": 1000, "weight": 40},
+    {"label": "5,000 V-Bucks Card", "type": "vbucks", "amount": 5000, "weight": 25},
+    {"label": "13,000 V-Bucks Card", "type": "vbucks", "amount": 13000, "weight": 10},
     {"label": "Random power-up", "type": "powerup", "amount": 1, "weight": 25},
 ]
 
@@ -456,6 +457,7 @@ def default_account(username, password_hash, admin=False, **overrides):
         "friend_code": "",
         "pirate_tokens": 0,
         "vbucks": 0,
+        "vbuck_cards": [],
         "free_lootboxes": 0,
         "win_streak": 0,
         "best_win_streak": 0,
@@ -555,9 +557,25 @@ def normalize_state(state):
                 if isinstance(name, str) and name in state["accounts"]
                 and name != username
             ]
-        for field in ("redeemed_promos", "lootbox_history"):
+        for field in ("redeemed_promos", "lootbox_history", "vbuck_cards"):
             if not isinstance(account.get(field), list):
                 account[field] = []
+        # V-Bucks are cards, not currency: turn any old balance into cards.
+        old_vbucks = int(account.get("vbucks") or 0)
+        if old_vbucks > 0:
+            for denomination in (13000, 5000, 1000):
+                while old_vbucks >= denomination:
+                    account["vbuck_cards"].append({
+                        "amount": denomination, "opened": False,
+                        "date": str(date.today()),
+                    })
+                    old_vbucks -= denomination
+            if old_vbucks > 0:
+                account["vbuck_cards"].append({
+                    "amount": old_vbucks, "opened": False,
+                    "date": str(date.today()),
+                })
+            account["vbucks"] = 0
     assign_friend_codes(state)
     prune_tables(state)
     return state
@@ -750,6 +768,12 @@ def maybe_award_pirate_token(state, username):
         account["pirate_tokens"] = int(account.get("pirate_tokens") or 0) + 1
         return True
     return False
+
+
+def give_vbuck_card(account, amount):
+    account.setdefault("vbuck_cards", []).append({
+        "amount": int(amount), "opened": False, "date": str(date.today()),
+    })
 
 
 def record_result(state, username, outcome):
@@ -1514,6 +1538,7 @@ BASE = """
  <a href="{{ url_for('blackjack') }}">Blackjack</a>
  <a href="{{ url_for('poker') }}">Card Tables</a>
  <a href="{{ url_for('lootbox') }}">🎁 Lootbox</a>
+ <a href="{{ url_for('vbucks') }}">💠 V-Bucks Cards</a>
  <a href="{{ url_for('friends') }}">Friends</a>
  <a href="{{ url_for('shop') }}">Shop</a>
  <a href="{{ url_for('messages') }}">Messages</a>
@@ -1567,9 +1592,10 @@ TEMPLATES = {
  <p class="big">{{ money(account.balance) }}</p>
 <p>🔥 Win streak: <strong>{{ account.win_streak or 0 }}</strong>
 (best: {{ account.best_win_streak or 0 }})</p>
-<p>💠 V-Bucks: <strong>{{ "{:,}".format(account.vbucks or 0) }}</strong>
-{% if (account.free_lootboxes or 0) > 0 %} · 🎁 Free lootbox spins:
-<strong>{{ account.free_lootboxes }}</strong>{% endif %}</p>
+<p>💠 V-Bucks Cards: <strong>{{ account.vbuck_cards|selectattr('opened','equalto',false)|list|length }} unopened</strong>
+· <a href="{{ url_for('vbucks') }}">Open your cards</a></p>
+{% if (account.free_lootboxes or 0) > 0 %}<p>🎁 Free lootbox spins:
+<strong>{{ account.free_lootboxes }}</strong></p>{% endif %}
  <p>Membership: <strong>{{ '👑 VIP' if account.vip else 'Regular' }}</strong>
  {% if account.admin %} · Admin{% endif %}</p>
  <p>Your friend code: <strong style="letter-spacing:3px">{{ account.friend_code }}</strong>
@@ -1823,7 +1849,7 @@ and poker win counts.</p>
  <div class="meta">
   <span>Friend code<b style="letter-spacing:2px">{{ other.friend_code }}</b></span>
   <span>🔥 Win streak<b>{{ other.win_streak or 0 }} (best {{ other.best_win_streak or 0 }})</b></span>
-  <span>💠 V-Bucks<b>{{ "{:,}".format(other.vbucks or 0) }}</b></span>
+  <span>💠 V-Bucks Cards<b>{{ other.vbuck_cards|length }} ({{ other.vbuck_cards|selectattr('opened','equalto',false)|list|length }} unopened)</b></span>
   <span>🏴‍☠️ Pirate Tokens<b>{{ other.pirate_tokens or 0 }}</b></span>
   <span>🎁 Free lootboxes<b>{{ other.free_lootboxes or 0 }}</b></span>
   <span>👥 Friends<b>{{ other.friends|length }}</b></span>
@@ -1859,7 +1885,7 @@ and poker win counts.</p>
  <button name="action" value="give_free_lootbox" type="submit">🎁 Give free lootbox</button>
  </div>
  <div class="row" style="margin-top:8px">
- <button name="action" value="give_vbucks" class="secondary" type="submit">Give V-Bucks (amount)</button>
+ <button name="action" value="give_vbucks" class="secondary" type="submit">Give V-Bucks Card (amount)</button>
  <button name="action" value="reset_streak" class="secondary" type="submit">Reset win streak</button>
  </div></div>
 
@@ -2284,7 +2310,7 @@ setInterval(poll, 2000);
     "lootbox.html": """{% extends "base.html" %}{% block content %}
 <div class="card" style="text-align:center"><h1>🎁 Lootbox</h1>
 <p>Balance: <strong id="balance">{{ money(account.balance) }}</strong> ·
-💠 V-Bucks: <strong id="vbucks">{{ "{:,}".format(account.vbucks or 0) }}</strong> ·
+💠 V-Bucks Cards: <strong id="vbucks">{{ account.vbuck_cards|selectattr('opened','equalto',false)|list|length }} unopened</strong> ·
 🎁 Free spins: <strong id="free-spins">{{ account.free_lootboxes or 0 }}</strong></p>
 <div id="reel" style="font-size:34px;font-weight:800;border:3px solid #b8860b;
 border-radius:14px;padding:34px 12px;margin:18px 0;background:#fff8e1">🎁 ? ? ? 🎁</div>
@@ -2335,7 +2361,10 @@ button.addEventListener('click', async () => {
       reel.textContent = '🎉 ' + data.prize + ' 🎉';
       result.textContent = 'You won: ' + data.prize + (data.free ? ' (free spin!)' : '');
       document.getElementById('balance').textContent = fmt(data.balance);
-      document.getElementById('vbucks').textContent = Number(data.vbucks).toLocaleString();
+      document.getElementById('vbucks').textContent = data.vbuck_cards + ' unopened';
+      if (data.prize.includes('V-Bucks Card')) {
+        result.innerHTML += ' — <a href="/vbucks">open your card!</a>';
+      }
       document.getElementById('free-spins').textContent = data.free_lootboxes;
       button.textContent = data.free_lootboxes > 0 ? 'Spin FREE lootbox' : 'Spin for ' + fmt(data.cost);
     }
@@ -2345,6 +2374,138 @@ button.addEventListener('click', async () => {
   }
   button.disabled = false;
 });
+</script>
+{% endblock %}""",
+    "vbucks.html": """{% extends "base.html" %}{% block content %}
+<style>
+ .vcard{position:relative;border-radius:16px;padding:22px;color:#fff;overflow:hidden;
+  background:linear-gradient(135deg,#3b0f8f 0%,#7b2ff7 45%,#00c2ff 100%);
+  box-shadow:0 12px 34px rgba(59,15,143,.5);text-align:center}
+ .vcard::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 48%,transparent 62%);
+  transform:translateX(-120%);animation:shine 3.2s ease-in-out infinite}
+ @keyframes shine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+ .vcard .vlogo{font-size:74px;font-weight:900;line-height:1;text-shadow:0 4px 0 rgba(0,0,0,.35);
+  font-style:italic}
+ .vcard .amount{font-size:34px;font-weight:900;letter-spacing:1px}
+ .vcard .kind{letter-spacing:4px;font-weight:700;opacity:.92}
+ .vcard.opened{filter:grayscale(.55) brightness(.85)}
+ .vcard.opened::after{animation:none}
+ .cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+ #open-overlay{position:fixed;inset:0;background:rgba(3,10,24,.88);display:none;
+  align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:18px}
+ #open-overlay.show{display:flex}
+ #open-card{width:min(340px,86vw);transform-style:preserve-3d}
+ #open-card.flip{animation:cardflip 2.4s cubic-bezier(.2,.8,.25,1) forwards}
+ @keyframes cardflip{
+  0%{transform:scale(.4) rotateY(0deg) rotate(-6deg);filter:brightness(.6)}
+  35%{transform:scale(1.08) rotateY(540deg) rotate(3deg);filter:brightness(1.5)}
+  60%{transform:scale(1) rotateY(720deg) rotate(0deg);filter:brightness(1.9)}
+  100%{transform:scale(1.04) rotateY(720deg);filter:brightness(1.12)}}
+ .confetti{position:absolute;top:-12px;width:10px;height:16px;opacity:.95;
+  animation:fall linear forwards}
+ @keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.15}}
+ #open-result{color:#fff;font-size:26px;font-weight:800;text-align:center;min-height:34px}
+</style>
+<div class="card" style="text-align:center"><h1>💠 V-Bucks Cards</h1>
+<p class="muted">Fortnite V-Bucks cards you won from the lootbox.
+Tap a card to open it.</p>
+<p><strong>{{ unopened|length }}</strong> unopened ·
+<strong>{{ opened|length }}</strong> opened
+{% if opened %} · {{ "{:,}".format(opened_total) }} V-Bucks opened in total{% endif %}</p></div>
+
+{% if unopened %}
+<div class="cards-grid">
+{% for card in unopened %}
+<div>
+ <div class="vcard">
+  <div class="vlogo">V</div>
+  <div class="amount">{{ "{:,}".format(card.amount) }}</div>
+  <div class="kind">V-BUCKS CARD</div>
+ </div>
+ <button class="open-btn" data-index="{{ card.index }}"
+  style="width:100%;margin-top:10px;font-size:17px">✨ Open card</button>
+</div>
+{% endfor %}
+</div>
+{% else %}
+<div class="card" style="text-align:center"><p>No unopened cards right now.</p>
+<p><a class="btn" href="{{ url_for('lootbox') }}">🎁 Spin the lootbox</a></p></div>
+{% endif %}
+
+{% if opened %}
+<div class="card"><h2>Opened cards</h2>
+<div class="cards-grid">
+{% for card in opened %}
+<div class="vcard opened">
+ <div class="vlogo">V</div>
+ <div class="amount">{{ "{:,}".format(card.amount) }}</div>
+ <div class="kind">V-BUCKS · OPENED</div>
+</div>
+{% endfor %}
+</div></div>
+{% endif %}
+
+<div id="open-overlay">
+ <div id="open-card" class="vcard">
+  <div class="vlogo">V</div>
+  <div class="amount" id="open-amount">?</div>
+  <div class="kind">V-BUCKS CARD</div>
+ </div>
+ <div id="open-result"></div>
+ <button id="open-close" style="display:none;font-size:17px">Awesome!</button>
+</div>
+<script>
+const CSRF = {{ csrf_token()|tojson }};
+const overlay = document.getElementById('open-overlay');
+const openCard = document.getElementById('open-card');
+const openAmount = document.getElementById('open-amount');
+const openResult = document.getElementById('open-result');
+const closeBtn = document.getElementById('open-close');
+function confetti(){
+  const colors = ['#ffd76a','#7b2ff7','#00c2ff','#ff5da2','#7dff8a','#ffffff'];
+  for (let i = 0; i < 90; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDuration = (1.6 + Math.random() * 1.8) + 's';
+    piece.style.animationDelay = (Math.random() * 0.7) + 's';
+    overlay.appendChild(piece);
+    setTimeout(() => piece.remove(), 4200);
+  }
+}
+document.querySelectorAll('.open-btn').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    const body = new FormData();
+    body.append('csrf_token', CSRF);
+    body.append('index', btn.dataset.index);
+    let data = null;
+    try {
+      const r = await fetch("{{ url_for('vbucks_open') }}", {method:'POST', body});
+      data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'failed');
+    } catch(e) {
+      btn.disabled = false;
+      alert('Could not open that card — try again.');
+      return;
+    }
+    openAmount.textContent = Number(data.amount).toLocaleString();
+    openResult.textContent = '';
+    closeBtn.style.display = 'none';
+    overlay.classList.add('show');
+    openCard.classList.remove('flip');
+    void openCard.offsetWidth;
+    openCard.classList.add('flip');
+    setTimeout(confetti, 900);
+    setTimeout(() => {
+      openResult.textContent = '🎉 ' + Number(data.amount).toLocaleString() + ' V-Bucks card opened!';
+      closeBtn.style.display = '';
+    }, 2100);
+  });
+});
+closeBtn.addEventListener('click', () => location.reload());
 </script>
 {% endblock %}""",
 }
@@ -2852,6 +3013,52 @@ def admin_force_win():
     return redirect(url_for("index"))
 
 
+@app.get("/vbucks")
+@login_required
+def vbucks():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        cards = account.get("vbuck_cards", [])
+        unopened = [
+            {"index": i, "amount": card.get("amount", 0)}
+            for i, card in enumerate(cards) if not card.get("opened")
+        ]
+        opened = [
+            {"amount": card.get("amount", 0)}
+            for card in cards if card.get("opened")
+        ]
+        return render_template(
+            "vbucks.html",
+            account=account,
+            unopened=unopened,
+            opened=opened,
+            opened_total=sum(card["amount"] for card in opened),
+        )
+
+
+@app.post("/vbucks/open")
+@login_required
+def vbucks_open():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        try:
+            index = int(request.form.get("index", -1))
+        except ValueError:
+            index = -1
+        cards = account.get("vbuck_cards", [])
+        if index < 0 or index >= len(cards) or cards[index].get("opened"):
+            return jsonify({"error": "That card can't be opened."}), 400
+        cards[index]["opened"] = True
+        cards[index]["opened_date"] = str(date.today())
+        return jsonify({"amount": cards[index].get("amount", 0)})
+
+
 @app.get("/lootbox")
 @login_required
 def lootbox():
@@ -2900,7 +3107,7 @@ def lootbox_spin():
         label = prize["label"]
         amount = prize.get("amount", 0)
         if prize["type"] == "vbucks":
-            account["vbucks"] = int(account.get("vbucks") or 0) + amount
+            give_vbuck_card(account, amount)
         elif prize["type"] == "money":
             account["balance"] = round(account["balance"] + amount, 2)
         elif prize["type"] == "pirate_token":
@@ -2926,7 +3133,10 @@ def lootbox_spin():
             "free": free,
             "cost": LOOTBOX_COST,
             "balance": account["balance"],
-            "vbucks": int(account.get("vbucks") or 0),
+            "vbuck_cards": sum(
+                1 for card in account.get("vbuck_cards", [])
+                if not card.get("opened")
+            ),
             "free_lootboxes": int(account.get("free_lootboxes") or 0),
         })
 
@@ -2954,10 +3164,8 @@ def promo_redeem():
                 )
                 rewards.append(money(promo["money"]))
             if promo.get("vbucks"):
-                account["vbucks"] = (
-                    int(account.get("vbucks") or 0) + promo["vbucks"]
-                )
-                rewards.append(f"{promo['vbucks']:,} V-Bucks")
+                give_vbuck_card(account, promo["vbucks"])
+                rewards.append(f"{promo['vbucks']:,} V-Bucks Card")
             if promo.get("pirate_tokens"):
                 account["pirate_tokens"] = (
                     int(account.get("pirate_tokens") or 0)
@@ -3739,8 +3947,8 @@ def admin():
                 )
                 flash(f"🎁 Gave a free lootbox spin to {target_name}.")
             elif action == "give_vbucks" and amount > 0:
-                target["vbucks"] = int(target.get("vbucks") or 0) + int(amount)
-                flash(f"Gave {int(amount):,} V-Bucks to {target_name}.")
+                give_vbuck_card(target, int(amount))
+                flash(f"Gave a {int(amount):,} V-Bucks Card to {target_name}.")
             elif action == "reset_streak":
                 target["win_streak"] = 0
                 flash(f"Reset {target_name}'s win streak.")

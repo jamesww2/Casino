@@ -136,3 +136,9 @@ Extra admin options: give Pirate Tokens / free lootboxes / V-Bucks, reset a
 win streak, message a player directly, give everyone money or a free
 lootbox, add a community win, reset the milestone, and close all tables
 with refunds.
+
+V-Bucks prizes are **Fortnite V-Bucks cards** (1,000 / 5,000 / 13,000), not
+in-game currency. Cards collect on the 💠 V-Bucks Cards page (`/vbucks`);
+tapping Open plays a card-flip + confetti opening animation and moves the
+card to the opened collection. Any old V-Bucks balance was converted into
+cards automatically.
