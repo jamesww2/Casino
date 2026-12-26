@@ -494,13 +494,17 @@ for _first in _FIRST_NAMES:
             break
     if len(BOTS) >= 564:
         break
+# Players message JamesWW2 if they see "account locked" / need a reset.
 BOT_PASSWORD_RESET_MESSAGES = [
-    "hey JamesWW2, I forgot my password 😭 can you reset it pls",
-    "JamesWW2 help, I got locked out of my account, password reset?",
-    "yo, can't log in, says my password is wrong. can you reset it?",
-    "pls reset my password, I changed it and instantly forgot it lol",
-    "JamesWW2!! password reset pls, I need to get back in, I'm on a streak",
-    "forgot my password again... sorry. reset pls 🙏",
+    "hey JamesWW2, it says account locked 😭 can you reset my password pls",
+    "JamesWW2 help, my account says account locked, password reset?",
+    "yo JamesWW2, I tried to log in and it says account locked. "
+    "can you reset my password?",
+    "JamesWW2!! account locked 😭 pls reset my password, "
+    "I need to get back in, I'm on a streak",
+    "it says account locked when I log in. JamesWW2 can you fix it pls 🙏",
+    "hey, account locked here. messaging you like you said JamesWW2, "
+    "password reset pls",
 ]
 BOT_CHAT_LINES = [
     "gl hf everyone 🍀", "nice hand!", "I feel a win coming…",

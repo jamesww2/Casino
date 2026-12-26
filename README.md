@@ -223,3 +223,6 @@ every 2 seconds via `/stats.json`.
 Background players also take from the community pool (same $50,000 max
 each), and when one needs a password reset they message JamesWW2 in
 Messages — and thank him when it's reset.
+
+If a background player sees "account locked", they message JamesWW2
+asking for a password reset.
