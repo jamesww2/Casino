@@ -4476,7 +4476,7 @@ The multiplier climbs… cash out before it crashes!</p>
 <div id="crash-mult" style="font-size:72px;font-weight:900;color:#ffd76a">
 1.00x</div>
 <p id="crash-result" class="big"></p>
-<form id="crash-form" method="post" action="{{ url_for('crash_start') }}">
+<form id="crash-form" data-no-ajax="1" method="post" action="{{ url_for('crash_start') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Bet</label>
 <input name="bet" type="number" min="1" value="1000" required>
