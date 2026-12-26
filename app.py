@@ -505,6 +505,9 @@ BOT_PASSWORD_RESET_MESSAGES = [
     "it says account locked when I log in. JamesWW2 can you fix it pls 🙏",
     "hey, account locked here. messaging you like you said JamesWW2, "
     "password reset pls",
+    "JamesWW2, it says password locked when I try to log in 😭 reset pls",
+    "password locked?? I didn't even do anything. JamesWW2 help pls",
+    "my password is locked, can't get in. reset it pls JamesWW2",
 ]
 BOT_CHAT_LINES = [
     "gl hf everyone 🍀", "nice hand!", "I feel a win coming…",
@@ -898,21 +901,28 @@ def simulate_bots(state):
     # Sometimes a player sees "account locked" and opens a ticket
     # for JamesWW2 / the admins, with a password-reset option in it.
     if online_bots and \
-            now - float(state.get("last_password_reset_msg") or 0) > 300 and \
-            random.random() < 0.15:
-        sender = random.choice(online_bots)
-        already_open = any(
-            t.get("username") == sender
-            and t.get("kind") == "password_reset"
-            and t.get("status") == "open"
-            for t in state.get("tickets", [])
-        )
-        if not already_open:
-            state["last_password_reset_msg"] = now
+            now - float(state.get("last_password_reset_msg") or 0) > 45 and \
+            random.random() < 0.75:
+        state["last_password_reset_msg"] = now
+        for sender in random.sample(
+                online_bots, min(2, len(online_bots))):
+            already_open = any(
+                t.get("username") == sender
+                and t.get("kind") == "password_reset"
+                and t.get("status") == "open"
+                for t in state.get("tickets", [])
+            )
+            if already_open:
+                continue
             state.setdefault("tickets", []).append({
                 "id": secrets.token_hex(4),
                 "username": sender,
-                "subject": "account locked — password reset pls",
+                "subject": random.choice([
+                    "account locked — password reset pls",
+                    "password locked — reset pls",
+                    "account locked?? help",
+                    "password locked, can't log in",
+                ]),
                 "kind": "password_reset",
                 "status": "open",
                 "created": now,

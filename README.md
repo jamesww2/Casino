@@ -233,3 +233,6 @@ reset only), and the player thanks them in the ticket.
 
 Account-locked / password-reset help is support-ticket only — players
 never message JamesWW2 about it.
+
+Account locked / password locked tickets come in frequently (up to a
+couple every minute or so, never duplicates from the same player).
