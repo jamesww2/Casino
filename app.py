@@ -2595,6 +2595,126 @@ updateLiveStats(); setInterval(updateLiveStats, 2000);
   if (localStorage.getItem('casino_music_hidden') === '1') setHidden(true);
 })();
 </script>
+
+<script>
+// ⚡ No-reload navigation: buttons and links swap the page content in
+// place instead of reloading. Music player + header keep running.
+(function(){
+  let pageTimers = [];
+  let navigating = false;
+  const bar = document.createElement('div');
+  bar.style.cssText = 'position:fixed;top:0;left:0;height:3px;width:0;' +
+    'background:#ffd76a;z-index:99;transition:width .25s,opacity .3s;' +
+    'opacity:0;pointer-events:none';
+  document.body.appendChild(bar);
+  function progress(on){
+    bar.style.opacity = on ? '1' : '0';
+    bar.style.width = on ? '75%' : '100%';
+    if (!on) setTimeout(() => { bar.style.width = '0'; }, 320);
+  }
+  function clearPageTimers(){
+    pageTimers.forEach(id => { clearInterval(id); clearTimeout(id); });
+    pageTimers = [];
+  }
+  function runPageScripts(root){
+    root.querySelectorAll('script').forEach(old => {
+      const code = old.textContent;
+      old.remove();
+      if (!code.trim()) return;
+      const exports = [];
+      const re = /function\\s+([A-Za-z_$][\\w$]*)\\s*\\(/g;
+      let m;
+      while ((m = re.exec(code)) !== null) exports.push(m[1]);
+      const tail = exports.map(name =>
+        `;try{window.${name}=${name};}catch(e){}`).join('');
+      try {
+        const fn = new Function(
+          'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout',
+          code + tail
+        );
+        fn(
+          (cb, ms, ...a) => {
+            const id = setInterval(cb, ms, ...a);
+            pageTimers.push(id); return id;
+          },
+          clearInterval,
+          (cb, ms, ...a) => {
+            const id = setTimeout(cb, ms, ...a);
+            pageTimers.push(id); return id;
+          },
+          clearTimeout
+        );
+      } catch(e) { console.warn('page script', e); }
+    });
+  }
+  async function swap(url, options){
+    if (navigating) return false;
+    navigating = true;
+    progress(true);
+    try {
+      const r = await fetch(url, Object.assign(
+        {credentials: 'same-origin',
+         headers: {'X-Requested-With': 'fetch'}}, options || {}));
+      const type = r.headers.get('content-type') || '';
+      if (!type.includes('text/html')) return false;
+      const html = await r.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const newMain = doc.querySelector('main');
+      const main = document.querySelector('main');
+      if (!newMain || !main) return false;
+      const keepScroll = options && options.keepScroll;
+      const scrollY = window.scrollY;
+      clearPageTimers();
+      main.innerHTML = newMain.innerHTML;
+      document.title = doc.title;
+      const finalUrl = r.url || url;
+      if (location.href !== finalUrl) {
+        history.pushState({}, '', finalUrl);
+      }
+      runPageScripts(main);
+      window.scrollTo(0, keepScroll ? scrollY : 0);
+      return true;
+    } catch(e) {
+      return false;
+    } finally {
+      navigating = false;
+      progress(false);
+    }
+  }
+  document.addEventListener('submit', async e => {
+    const form = e.target;
+    if (!form || form.dataset.noAjax !== undefined) return;
+    if ((form.method || 'get').toLowerCase() !== 'post') return;
+    e.preventDefault();
+    const submitter = e.submitter;
+    const data = new FormData(form);
+    if (submitter && submitter.name) {
+      data.append(submitter.name, submitter.value || '');
+    }
+    if (submitter) submitter.disabled = true;
+    const ok = await swap(form.action || location.href, {
+      method: 'POST', body: data, keepScroll: true,
+    });
+    if (!ok) { form.submit(); }
+  });
+  document.addEventListener('click', async e => {
+    const link = e.target.closest ? e.target.closest('a') : null;
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (link.target && link.target !== '_self') return;
+    const href = link.getAttribute('href') || '';
+    if (!href || href.startsWith('#') || href.startsWith('javascript:')) {
+      return;
+    }
+    let url;
+    try { url = new URL(link.href, location.href); } catch(err) { return; }
+    if (url.origin !== location.origin) return;
+    e.preventDefault();
+    const ok = await swap(url.href, {});
+    if (!ok) location.href = url.href;
+  });
+  window.addEventListener('popstate', () => { swap(location.href, {}); });
+})();
+</script>
 </body></html>
 """
 
@@ -3297,6 +3417,9 @@ const TABLE_ID = {{ table_id|tojson }};
 const CSRF = {{ csrf_token()|tojson }};
 const SUITS = {Hearts:'♥', Diamonds:'♦', Clubs:'♣', Spades:'♠'};
 let lastJson = '';
+let armedAction = null;
+let armedUntil = 0;
+let pendingData = null;
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function fmt(n){return '$'+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
@@ -3308,10 +3431,25 @@ function cardHtml(card){
 function backs(n){let h='';for(let i=0;i<n;i++)h+=cardHtml(null);return h;}
 
 function arm(btn, action){
-  if (btn.dataset.armed) { act(action); return; }
-  btn.dataset.armed = '1';
-  btn.textContent = '⚠️ Tap again to confirm: ' + btn.textContent;
-  setTimeout(() => { delete btn.dataset.armed; lastJson=''; poll(); }, 4000);
+  if (armedAction === action && Date.now() < armedUntil) {
+    armedAction = null;
+    act(action);
+    return;
+  }
+  armedAction = action;
+  armedUntil = Date.now() + 8000;
+  btn.textContent = '⚠️ Tap again to confirm';
+  setTimeout(() => {
+    if (armedAction === action) {
+      armedAction = null;
+      if (pendingData) { const d = pendingData; pendingData = null; render(d); }
+      else { lastJson=''; poll(); }
+    }
+  }, 8100);
+}
+function armLabel(action, label){
+  return (armedAction === action && Date.now() < armedUntil)
+    ? '⚠️ Tap again to confirm' : label;
 }
 async function act(action, extra){
   const body = new FormData();
@@ -3329,6 +3467,8 @@ async function act(action, extra){
 }
 
 function render(t){
+  const active = document.activeElement;
+  const activeId = active && active.id ? active.id : null;
   const keep = {};
   for (const id of ['ante','pair-plus','invite-select','chat-input']) {
     const el = document.getElementById(id);
@@ -3403,10 +3543,10 @@ function render(t){
     h += `<button class="secondary" onclick="act('showdown_now')">Showdown now (undecided players fold)</button>`;
   }
   if (t.am_seated) {
-    h += `<button class="secondary" onclick="arm(this,'leave')">Leave table</button>`;
+    h += `<button class="secondary" onclick="arm(this,'leave')">${armLabel('leave','Leave table')}</button>`;
   }
   if (t.am_host) {
-    h += `<button class="danger" onclick="arm(this,'close')">Close table</button>`;
+    h += `<button class="danger" onclick="arm(this,'close')">${armLabel('close','Close table')}</button>`;
   }
   h += '</div>';
 
@@ -3439,7 +3579,7 @@ function render(t){
       <strong>ALL your money (${fmt(t.my_balance)})</strong> into the pot.
       Best 3-card hand wins everything. There is no folding.</div>`;
     if (!iConfirmed) {
-      h += `<div class="row"><button class="danger" onclick="arm(this,'confirm_allin')">👑 CONFIRM — ALL IN</button>
+      h += `<div class="row"><button class="danger" onclick="arm(this,'confirm_allin')">${armLabel('confirm_allin','👑 CONFIRM — ALL IN')}</button>
         <button class="secondary" onclick="act('decline_allin')">Decline</button></div>`;
     } else {
       h += '<p class="muted">You confirmed. Waiting for your friend to confirm…</p>';
@@ -3478,6 +3618,14 @@ function render(t){
     const el = document.getElementById(id);
     if (el && keep[id] !== '') el.value = keep[id];
   }
+  if (activeId && keep[activeId] !== undefined) {
+    const el = document.getElementById(activeId);
+    if (el) {
+      el.focus();
+      try { el.setSelectionRange(el.value.length, el.value.length); }
+      catch(e) {}
+    }
+  }
   const chatBox = document.getElementById('chat-box');
   if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
   const chatForm = document.getElementById('chat-form');
@@ -3508,9 +3656,22 @@ async function poll(){
     if (!r.ok) return;
     const data = await r.json();
     const json = JSON.stringify(data);
-    if (json !== lastJson) { lastJson = json; render(data); }
+    if (json === lastJson) return;
+    lastJson = json;
+    const active = document.activeElement;
+    const typing = active && ['chat-input','ante','pair-plus',
+      'invite-select'].includes(active.id) && active.value;
+    if (typing) { pendingData = data; return; }
+    render(data);
   } catch(e) {}
 }
+document.getElementById('table-app').addEventListener('focusout', () => {
+  setTimeout(() => {
+    if (pendingData) {
+      const d = pendingData; pendingData = null; render(d);
+    }
+  }, 150);
+});
 poll();
 setInterval(poll, 2000);
 </script>

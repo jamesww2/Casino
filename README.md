@@ -238,3 +238,7 @@ Account locked / password locked tickets come in frequently (up to a
 couple every minute or so, never duplicates from the same player).
 
 Online count lowered back to around 50 players (dips and surges).
+
+Navigation is no-reload: buttons and links swap page content in place
+(music player keeps playing). Table pages preserve chat typing and
+two-tap confirm buttons across live updates.
