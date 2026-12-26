@@ -2826,6 +2826,13 @@ updateLiveStats(); setInterval(updateLiveStats, 2000);
       const scrollY = window.scrollY;
       clearPageTimers();
       main.innerHTML = newMain.innerHTML;
+      // Swap the header too so login/logout/admin state updates
+      // (otherwise the top bar still says "Log in" after logging in).
+      const newHeader = doc.querySelector('header');
+      const header = document.querySelector('header');
+      if (newHeader && header) {
+        header.innerHTML = newHeader.innerHTML;
+      }
       document.title = doc.title;
       const finalUrl = r.url || url;
       if (location.href !== finalUrl) {
