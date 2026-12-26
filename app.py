@@ -585,6 +585,24 @@ MUSIC_TRACKS = [
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{3,24}$")
 
 app = Flask(__name__)
+
+@app.after_request
+def compress_response(response):
+    """Gzip big pages (admin/friends) so they load fast on phones."""
+    if (
+        response.status_code == 200
+        and "gzip" in request.headers.get("Accept-Encoding", "")
+        and response.content_type.startswith(("text/html", "application/json"))
+        and not response.headers.get("Content-Encoding")
+    ):
+        data = response.get_data()
+        if len(data) > 1024:
+            import gzip as _gzip
+            response.set_data(_gzip.compress(data, compresslevel=6))
+            response.headers["Content-Encoding"] = "gzip"
+            response.headers["Content-Length"] = str(len(response.get_data()))
+            response.headers["Vary"] = "Accept-Encoding"
+    return response
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
     SESSION_COOKIE_HTTPONLY=True,
@@ -956,69 +974,130 @@ def _database_url():
     return url
 
 
-@contextmanager
-def state_transaction():
-    """Load state, let the caller mutate it, then save it back atomically."""
-    with _STATE_LOCK:
-        url = _database_url()
-        if url:
-            import psycopg  # only needed when Postgres is configured
+_STATE_CACHE = {"state": None, "dirty": False, "saver_started": False,
+                "last_maintenance": 0}
 
-            with psycopg.connect(url) as conn:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        "CREATE TABLE IF NOT EXISTS casino_state "
-                        "(id INTEGER PRIMARY KEY, data JSONB NOT NULL)"
-                    )
-                    cur.execute(
-                        "INSERT INTO casino_state (id, data) VALUES (1, %s::jsonb) "
-                        "ON CONFLICT (id) DO NOTHING",
-                        (json.dumps(default_state()),),
-                    )
-                    cur.execute(
-                        "SELECT data FROM casino_state WHERE id = 1 FOR UPDATE"
-                    )
-                    row = cur.fetchone()
-                    state = normalize_state(row[0] if row else default_state())
-                    yield state
-                    cur.execute(
-                        "UPDATE casino_state SET data = %s::jsonb WHERE id = 1",
-                        (json.dumps(state),),
-                    )
-                conn.commit()
-        else:
-            db_path = os.environ.get(
-                "CASINO_DB",
-                os.path.join(os.path.dirname(os.path.abspath(__file__)), "casino.db"),
-            )
-            conn = sqlite3.connect(db_path, timeout=30)
-            try:
-                conn.execute("BEGIN IMMEDIATE")
-                conn.execute(
+
+def _load_state_from_db():
+    url = _database_url()
+    if url:
+        import psycopg
+
+        with psycopg.connect(url) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
                     "CREATE TABLE IF NOT EXISTS casino_state "
-                    "(id INTEGER PRIMARY KEY, data TEXT NOT NULL)"
+                    "(id INTEGER PRIMARY KEY, data JSONB NOT NULL)"
                 )
-                conn.execute(
-                    "INSERT OR IGNORE INTO casino_state (id, data) VALUES (1, ?)",
+                cur.execute(
+                    "INSERT INTO casino_state (id, data) VALUES (1, %s::jsonb) "
+                    "ON CONFLICT (id) DO NOTHING",
                     (json.dumps(default_state()),),
                 )
-                row = conn.execute(
-                    "SELECT data FROM casino_state WHERE id = 1"
-                ).fetchone()
-                state = normalize_state(
-                    json.loads(row[0]) if row else default_state()
+                cur.execute("SELECT data FROM casino_state WHERE id = 1")
+                row = cur.fetchone()
+            conn.commit()
+        return normalize_state(row[0] if row else default_state())
+    db_path = os.environ.get(
+        "CASINO_DB",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "casino.db"),
+    )
+    conn = sqlite3.connect(db_path, timeout=30)
+    try:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS casino_state "
+            "(id INTEGER PRIMARY KEY, data TEXT NOT NULL)"
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO casino_state (id, data) VALUES (1, ?)",
+            (json.dumps(default_state()),),
+        )
+        row = conn.execute(
+            "SELECT data FROM casino_state WHERE id = 1"
+        ).fetchone()
+        conn.commit()
+        return normalize_state(
+            json.loads(row[0]) if row else default_state()
+        )
+    finally:
+        conn.close()
+
+
+def _save_state_snapshot(snapshot_json):
+    url = _database_url()
+    if url:
+        import psycopg
+
+        with psycopg.connect(url) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE casino_state SET data = %s::jsonb WHERE id = 1",
+                    (snapshot_json,),
                 )
-                yield state
-                conn.execute(
-                    "UPDATE casino_state SET data = ? WHERE id = 1",
-                    (json.dumps(state),),
-                )
-                conn.commit()
+            conn.commit()
+        return
+    db_path = os.environ.get(
+        "CASINO_DB",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "casino.db"),
+    )
+    conn = sqlite3.connect(db_path, timeout=30)
+    try:
+        conn.execute(
+            "UPDATE casino_state SET data = ? WHERE id = 1",
+            (snapshot_json,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _background_saver():
+    """Persist the cached state to the database every couple of seconds
+    when it changed, so requests never wait on the database."""
+    while True:
+        time.sleep(2)
+        snapshot = None
+        with _STATE_LOCK:
+            if _STATE_CACHE["dirty"] and _STATE_CACHE["state"] is not None:
+                snapshot = json.dumps(_STATE_CACHE["state"])
+                _STATE_CACHE["dirty"] = False
+        if snapshot is not None:
+            try:
+                _save_state_snapshot(snapshot)
             except Exception:
-                conn.rollback()
-                raise
-            finally:
-                conn.close()
+                with _STATE_LOCK:
+                    _STATE_CACHE["dirty"] = True
+
+
+def _ensure_state_cache():
+    if _STATE_CACHE["state"] is None:
+        _STATE_CACHE["state"] = _load_state_from_db()
+        _STATE_CACHE["dirty"] = True
+    if not _STATE_CACHE["saver_started"]:
+        _STATE_CACHE["saver_started"] = True
+        threading.Thread(target=_background_saver, daemon=True).start()
+    # Periodic upkeep (presence rotation, background play, pruning)
+    # instead of doing it on every single request.
+    now = time.time()
+    if now - _STATE_CACHE["last_maintenance"] > 4:
+        _STATE_CACHE["last_maintenance"] = now
+        state = _STATE_CACHE["state"]
+        prune_tables(state)
+        ensure_bots(state)
+        if state.get("server_online", True):
+            simulate_bots(state)
+        _STATE_CACHE["dirty"] = True
+    return _STATE_CACHE["state"]
+
+
+@contextmanager
+def state_transaction():
+    """Fast path: state lives in memory (one worker), saved to the
+    database in the background every ~2 seconds when it changes."""
+    with _STATE_LOCK:
+        state = _ensure_state_cache()
+        yield state
+        _STATE_CACHE["dirty"] = True
 
 
 def sync_admin_password_from_env():
@@ -2214,37 +2293,9 @@ def table_view(state, table, me):
 
 
 def read_state():
-    """Read-only state load for polling endpoints (no write-back)."""
-    url = _database_url()
-    if url:
-        import psycopg
-
-        with psycopg.connect(url) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "CREATE TABLE IF NOT EXISTS casino_state "
-                    "(id INTEGER PRIMARY KEY, data JSONB NOT NULL)"
-                )
-                cur.execute("SELECT data FROM casino_state WHERE id = 1")
-                row = cur.fetchone()
-            conn.commit()
-        return normalize_state(row[0] if row else default_state())
-    db_path = os.environ.get(
-        "CASINO_DB",
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "casino.db"),
-    )
-    if not os.path.exists(db_path):
-        return normalize_state(default_state())
-    conn = sqlite3.connect(db_path, timeout=30)
-    try:
-        row = conn.execute(
-            "SELECT data FROM casino_state WHERE id = 1"
-        ).fetchone()
-    except sqlite3.Error:
-        return normalize_state(default_state())
-    finally:
-        conn.close()
-    return normalize_state(json.loads(row[0]) if row else default_state())
+    """Read-only state for polling endpoints (from the fast cache)."""
+    with _STATE_LOCK:
+        return _ensure_state_cache()
 
 
 # =====================================================

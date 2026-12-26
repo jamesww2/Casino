@@ -242,3 +242,7 @@ Online count lowered back to around 50 players (dips and surges).
 Navigation is no-reload: buttons and links swap page content in place
 (music player keeps playing). Table pages preserve chat typing and
 two-tap confirm buttons across live updates.
+
+Performance: state is cached in memory and saved to the database in the
+background every ~2 seconds; polling endpoints read from cache and big
+pages are gzipped. Requests no longer reload/re-save the whole database.
