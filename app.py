@@ -611,6 +611,75 @@ def admin():
             (target["id"],)
         )
     return jsonify(message="VIP status changed.")
+@app.route("/setup-admin", methods=["GET", "POST"])
+def setup_admin():
+    setup_token = os.environ.get("ADMIN_SETUP_TOKEN")
 
+    if not setup_token:
+        return "Admin setup is not enabled. Add ADMIN_SETUP_TOKEN in Render first.", 503
+
+    if request.method == "GET":
+        return render_template_string("""
+        <!doctype html>
+        <html>
+        <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Royal Casino Admin Setup</title>
+        <style>
+        body{background:#101014;color:#f8e7b0;font-family:Arial;max-width:520px;margin:40px auto;padding:20px}
+        input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0;border-radius:8px}
+        button{background:#c9a64b;font-weight:bold}
+        </style>
+        </head>
+        <body>
+        <h2>♛ One-time Admin Setup</h2>
+        <p>Create your player account on the main website first. Then enter your username and private setup key here.</p>
+        <form method="post">
+        <input name="username" placeholder="Your registered username" required>
+        <input name="token" type="password" placeholder="Private setup key" required>
+        <button type="submit">Make This Account Admin</button>
+        </form>
+        </body>
+        </html>
+        """)
+
+    supplied = request.form.get("token", "")
+    username = request.form.get("username", "").strip()
+
+    if not hmac.compare_digest(supplied, setup_token):
+        return "Invalid setup key.", 403
+
+    if not username:
+        return "Enter your registered username.", 400
+
+    with db() as conn:
+        existing_admin = conn.execute(
+            "SELECT id FROM casino_accounts WHERE is_admin=TRUE LIMIT 1"
+        ).fetchone()
+
+        if existing_admin:
+            return "Admin setup has already been completed.", 409
+
+        target = conn.execute(
+            "SELECT id, username FROM casino_accounts WHERE lower(username)=lower(%s)",
+            (username,)
+        ).fetchone()
+
+        if not target:
+            return "That account does not exist. Create your account on the home page first.", 404
+
+        conn.execute(
+            "UPDATE casino_accounts SET is_admin=TRUE WHERE id=%s",
+            (target["id"],)
+        )
+
+        conn.execute(
+            """INSERT INTO casino_transactions
+            (account_id, amount, transaction_type, description)
+            VALUES (%s,0,'admin_setup','Initial administrator enabled')""",
+            (target["id"],)
+        )
+
+    return "Admin setup complete. Return to the home page, log in again, and your admin menu will appear."
 if __name__ == "__main__":
     app.run(host="0.0.0.0",port=int(os.environ.get("PORT",5000)))
