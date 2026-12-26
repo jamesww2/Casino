@@ -54,10 +54,10 @@ from jinja2 import DictLoader
 # =====================================================
 # GAME SETTINGS (preserved from the terminal version)
 # =====================================================
-VIP_PRICE = 50000
+VIP_PRICE = 45000
 VIP_PURCHASE_BONUS = 10000
 VIP_DAILY_BONUS = 2500
-VIP_SHOP_DISCOUNT = 0.30
+VIP_SHOP_DISCOUNT = 0.75
 VIP_DAILY_REFUND_CAP = 5000
 VIP_EVENT_WEEKDAY = 5  # Saturday
 VIP_EVENT_MULTIPLIER = 3
