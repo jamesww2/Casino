@@ -1859,6 +1859,12 @@ BASE = """
  .saved-account{display:flex;gap:8px;align-items:center;background:#eef4ef;border-radius:10px;
   padding:10px 12px;margin:8px 0;cursor:pointer;font-weight:700}
  .saved-account:hover{background:#dcebe0}
+ #music-player.hidden{display:none}
+ #mp-show{position:fixed;right:14px;bottom:14px;z-index:41;display:none;
+  border-radius:50%;width:52px;height:52px;font-size:22px;padding:0;
+  box-shadow:0 8px 24px rgba(0,0,0,.45)}
+ #mp-show.show{display:block}
+ body.music-hidden{padding-bottom:0}
 </style></head><body>
 <header><a class="brand" href="{{ url_for('index') }}">♠ Royal Blackjack Casino</a>
 <nav>
@@ -1904,10 +1910,12 @@ BASE = """
   <div id="mp-progress-wrap"><div id="mp-progress"></div></div>
   <span id="mp-time" style="font-size:13px">0:00</span>
   <button id="mp-list-btn" class="secondary" style="padding:8px 12px">🎸 Playlist</button>
+  <button id="mp-hide" class="secondary" style="padding:8px 12px" title="Hide music player">Hide ✕</button>
  </div>
  <div id="mp-playlist"></div>
  <audio id="mp-audio" preload="none"></audio>
 </div>
+<button id="mp-show" title="Show music player">🎸</button>
 <script>
 // 🟢 Online player counter
 (function(){
@@ -2009,6 +2017,19 @@ BASE = """
   document.getElementById('mp-list-btn').addEventListener('click', () => playlist.classList.toggle('open'));
   audio.addEventListener('ended', () => { load(index + 1); play(); });
   load(index);
+  // Hide / show the player (remembered on this device)
+  const playerBar = document.getElementById('music-player');
+  const showBtn = document.getElementById('mp-show');
+  function setHidden(hidden){
+    playerBar.classList.toggle('hidden', hidden);
+    showBtn.classList.toggle('show', hidden);
+    document.body.classList.toggle('music-hidden', hidden);
+    localStorage.setItem('casino_music_hidden', hidden ? '1' : '0');
+    if (hidden && playing) pause();
+  }
+  document.getElementById('mp-hide').addEventListener('click', () => setHidden(true));
+  showBtn.addEventListener('click', () => setHidden(false));
+  if (localStorage.getItem('casino_music_hidden') === '1') setHidden(true);
 })();
 </script>
 </body></html>

@@ -176,3 +176,6 @@ An **online player counter** in the header shows players + bots online.
 and set the down message. Players can still log in, but then only see the
 "Server is down" screen with 0 online and a Logout button. Admins bypass
 the down screen so they can turn it back on.
+
+The music player can be hidden with the **Hide ✕** button (remembered per
+device); tap the floating 🎸 button to bring it back.
