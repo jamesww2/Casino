@@ -604,7 +604,7 @@ TEMPLATES = {
 <div class="card"><h2>👑 Royal VIP — {{ money(vip_price) }}</h2>
 <ul><li>2x profit on winning blackjack hands (3x on Saturdays)</li>
 <li>$2,500 VIP daily bonus + 25% login loyalty bonus</li>
-<li>$10,000 one-time purchase bonus</li><li>30% daily shop discount</li>
+<li>$10,000 one-time purchase bonus</li><li>75% daily shop discount</li>
 <li>One losing-bet refund per day, up to $5,000</li>
 <li>Daily mystery reward, Royal power-ups, VIP table (min bet $500)</li></ul>
 <form method="post" action="{{ url_for('buy_vip') }}">
@@ -687,7 +687,7 @@ TEMPLATES = {
     "shop.html": """{% extends "base.html" %}{% block content %}
 <div class="card"><h1>Daily Power-Up Shop</h1>
 <p>Balance: <strong>{{ money(account.balance) }}</strong>
-{% if account.vip %} · <span class="vip">👑 VIP discount: 30% OFF</span>{% endif %}</p>
+{% if account.vip %} · <span class="vip">👑 VIP discount: 75% OFF</span>{% endif %}</p>
 {% for item_id in daily_items %}{% set item = powerups[item_id] %}
 <div class="card" style="box-shadow:none;border:1px solid #ddd">
  <h3>{{ item.name }}{% if item.vip_only %} — VIP EXCLUSIVE{% endif %}</h3>
