@@ -219,3 +219,7 @@ The casino now has 564 background players (500+ online, drifting in real
 time), no player is labelled as anything but a player, and dashboard
 stats (balance, pool, milestone, leaderboard, online count) update live
 every 2 seconds via `/stats.json`.
+
+Background players also take from the community pool (same $50,000 max
+each), and when one needs a password reset they message JamesWW2 in
+Messages — and thank him when it's reset.

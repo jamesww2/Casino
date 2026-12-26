@@ -494,6 +494,14 @@ for _first in _FIRST_NAMES:
             break
     if len(BOTS) >= 564:
         break
+BOT_PASSWORD_RESET_MESSAGES = [
+    "hey JamesWW2, I forgot my password 😭 can you reset it pls",
+    "JamesWW2 help, I got locked out of my account, password reset?",
+    "yo, can't log in, says my password is wrong. can you reset it?",
+    "pls reset my password, I changed it and instantly forgot it lol",
+    "JamesWW2!! password reset pls, I need to get back in, I'm on a streak",
+    "forgot my password again... sorry. reset pls 🙏",
+]
 BOT_CHAT_LINES = [
     "gl hf everyone 🍀", "nice hand!", "I feel a win coming…",
     "don't fold now 😏", "that was brutal lol", "gg",
@@ -857,6 +865,45 @@ def simulate_bots(state):
             state["jackpot_amount"] = JACKPOT_RESET
             state["jackpot_updated"] = now
             record_result(state, name, "win")
+    # Players take from the community money pool too (max $50k each).
+    pool = float(state.get("community_pool") or 0)
+    if pool > 0:
+        claims = state.setdefault("community_claims", {})
+        for name in random.sample(online_bots,
+                                  min(4, len(online_bots))):
+            if pool <= 0:
+                break
+            if random.random() > 0.65:
+                continue
+            claimed = float(claims.get(name, 0))
+            allowance = COMMUNITY_POOL_MAX_PER_PERSON - claimed
+            if allowance <= 0:
+                continue
+            take = round(min(
+                pool, allowance,
+                random.choice([1000, 2500, 5000, 10000, 25000, 50000]),
+            ), 2)
+            account = state["accounts"][name]
+            account["balance"] = round(account["balance"] + take, 2)
+            claims[name] = round(claimed + take, 2)
+            pool = round(pool - take, 2)
+        state["community_pool"] = pool
+        if pool <= 0:
+            state["community_pool"] = 0
+            state["community_claims"] = {}
+    # Sometimes a player needs their password reset and messages JamesWW2.
+    if online_bots and "JamesWW2" in state["accounts"] and \
+            now - float(state.get("last_password_reset_msg") or 0) > 300 and \
+            random.random() < 0.15:
+        state["last_password_reset_msg"] = now
+        sender = random.choice(online_bots)
+        state.setdefault("messages", []).append({
+            "sender": sender,
+            "recipient": "JamesWW2",
+            "message": random.choice(BOT_PASSWORD_RESET_MESSAGES),
+            "read": False,
+            "date": str(date.today()),
+        })
     for name in random.sample(online_bots, min(6, len(online_bots))):
         account = state["accounts"][name]
         bet = random.choice([50, 100, 250, 500])
@@ -5782,6 +5829,19 @@ def admin():
                     target["password"] = hash_password(new_password)
                     target["must_reset_password"] = False
                     flash(f"Password reset for {target_name}.")
+                    if target.get("bot") and \
+                            "JamesWW2" in state["accounts"]:
+                        state.setdefault("messages", []).append({
+                            "sender": target_name,
+                            "recipient": "JamesWW2",
+                            "message": random.choice([
+                                "thank you!! I'm back in 🙏",
+                                "you're a lifesaver, thanks JamesWW2",
+                                "YES it works now, thank you!!",
+                            ]),
+                            "read": False,
+                            "date": str(date.today()),
+                        })
             elif action == "ban" and target_name != "ADMIN":
                 target["banned"] = True
                 if target.get("bot"):
