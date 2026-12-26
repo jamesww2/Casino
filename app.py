@@ -2824,14 +2824,37 @@ updateLiveStats(); setInterval(updateLiveStats, 2000);
       progress(false);
     }
   }
+  let lastSubmitButton = null;
+  document.addEventListener('click', e => {
+    const btn = e.target.closest
+      ? e.target.closest('button[type="submit"], input[type="submit"]')
+      : null;
+    if (btn && btn.form) {
+      lastSubmitButton = {
+        form: btn.form, name: btn.name, value: btn.value,
+        at: Date.now(),
+      };
+    }
+  }, true);
   document.addEventListener('submit', async e => {
     const form = e.target;
     if (!form || form.dataset.noAjax !== undefined) return;
     if ((form.method || 'get').toLowerCase() !== 'post') return;
     e.preventDefault();
-    const submitter = e.submitter;
-    const data = new FormData(form);
-    if (submitter && submitter.name) {
+    let submitter = e.submitter || null;
+    if (!submitter && lastSubmitButton &&
+        lastSubmitButton.form === form &&
+        Date.now() - lastSubmitButton.at < 5000) {
+      submitter = lastSubmitButton;
+    }
+    let data;
+    try {
+      data = submitter && submitter.tagName
+        ? new FormData(form, submitter) : new FormData(form);
+    } catch(err) {
+      data = new FormData(form);
+    }
+    if (submitter && submitter.name && !data.has(submitter.name)) {
       data.append(submitter.name, submitter.value || '');
     }
     if (submitter) submitter.disabled = true;
@@ -6422,7 +6445,7 @@ def admin():
                 ]
                 flash(f"{target_name} deleted.")
             else:
-                flash("Invalid admin action.", "error")
+                flash(f"Invalid admin action: {action or '(no button value received)'}", "error")
             return redirect(url_for("admin"))
 
         players = [

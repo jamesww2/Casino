@@ -257,3 +257,6 @@ dashboard and leaderboard; tap a leaderboard name to view their profile.
 (VIP multipliers stack), poker Pair Plus up to 100:1, ante bonuses up
 to 25:1, pot winners get a 50% house bonus, wheel consolation prizes
 up to $25,000. Editable in the PAYOUTS section near the top of app.py.
+
+Fixed iPhone form buttons losing their action value in no-reload
+navigation (the "Invalid admin action" bug on panel resets).
