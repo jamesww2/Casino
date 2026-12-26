@@ -854,8 +854,10 @@ def normalize_state(state):
         for key, value in base.items():
             account.setdefault(key, value)
         account["username"] = username
-        # Granted admin STAYS granted. Main ADMIN is always admin.
-        account["admin"] = bool(account.get("admin")) or username == "ADMIN"
+        # Granted admin STAYS granted. Owner accounts are always admin.
+        account["admin"] = bool(account.get("admin")) or username in (
+            "ADMIN", "JamesWW2",
+        )
         if not isinstance(account.get("inventory"), dict):
             account["inventory"] = {}
         if not isinstance(account.get("shop_purchases"), dict):
@@ -6443,7 +6445,7 @@ def admin():
                 target["loan_debt"] = 0
                 flash(f"Cleared {target_name}'s loan debt.")
             elif action in ("grant_admin", "revoke_admin"):
-                if username != "ADMIN":
+                if username not in ("ADMIN", "JamesWW2"):
                     flash(
                         "Only the main ADMIN account can grant or "
                         "revoke admin.",
@@ -6494,7 +6496,7 @@ def admin():
                     target["password"] = hash_password(new_password)
                     target["must_reset_password"] = False
                     flash(f"Password reset for {target_name}.")
-            elif action == "ban" and target_name != "ADMIN":
+            elif action == "ban" and target_name not in ("ADMIN", "JamesWW2"):
                 target["banned"] = True
                 if target.get("bot"):
                     bot_open_ban_ticket(state, target_name)
@@ -6516,7 +6518,7 @@ def admin():
                                 "ts": time.time(),
                             })
                 flash(f"{target_name} unbanned.")
-            elif action == "delete" and target_name != "ADMIN":
+            elif action == "delete" and target_name not in ("ADMIN", "JamesWW2"):
                 del state["accounts"][target_name]
                 state["games"].pop(target_name, None)
                 cleanup_user_references(state, target_name)
