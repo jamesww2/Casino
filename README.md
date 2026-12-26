@@ -226,3 +226,7 @@ Messages — and thank him when it's reset.
 
 If a background player sees "account locked", they message JamesWW2
 asking for a password reset.
+
+Account-locked players open a support ticket instead of messaging;
+admins get a password-reset option inside the ticket (reset + close, or
+reset only), and the player thanks them in the ticket.

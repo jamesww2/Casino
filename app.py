@@ -895,19 +895,33 @@ def simulate_bots(state):
         if pool <= 0:
             state["community_pool"] = 0
             state["community_claims"] = {}
-    # Sometimes a player needs their password reset and messages JamesWW2.
-    if online_bots and "JamesWW2" in state["accounts"] and \
+    # Sometimes a player sees "account locked" and opens a ticket
+    # for JamesWW2 / the admins, with a password-reset option in it.
+    if online_bots and \
             now - float(state.get("last_password_reset_msg") or 0) > 300 and \
             random.random() < 0.15:
-        state["last_password_reset_msg"] = now
         sender = random.choice(online_bots)
-        state.setdefault("messages", []).append({
-            "sender": sender,
-            "recipient": "JamesWW2",
-            "message": random.choice(BOT_PASSWORD_RESET_MESSAGES),
-            "read": False,
-            "date": str(date.today()),
-        })
+        already_open = any(
+            t.get("username") == sender
+            and t.get("kind") == "password_reset"
+            and t.get("status") == "open"
+            for t in state.get("tickets", [])
+        )
+        if not already_open:
+            state["last_password_reset_msg"] = now
+            state.setdefault("tickets", []).append({
+                "id": secrets.token_hex(4),
+                "username": sender,
+                "subject": "account locked — password reset pls",
+                "kind": "password_reset",
+                "status": "open",
+                "created": now,
+                "messages": [{
+                    "sender": sender,
+                    "text": random.choice(BOT_PASSWORD_RESET_MESSAGES),
+                    "ts": now,
+                }],
+            })
     for name in random.sample(online_bots, min(6, len(online_bots))):
         account = state["accounts"][name]
         bet = random.choice([50, 100, 250, 500])
@@ -3691,7 +3705,7 @@ closeBtn.addEventListener('click', () => location.reload());
 {% endblock %}""",
     "tickets.html": """{% extends "base.html" %}{% block content %}
 <div class="card"><h1>🎟️ Support Tickets</h1>
-<p class="muted">{{ 'All tickets (you are admin). Bots open tickets when banned and will argue with you.'
+<p class="muted">{{ 'All tickets (you are admin). Players open tickets when banned or locked out.'
  if account.admin else 'Your tickets with the admin.' }}</p></div>
 
 {% if not account.admin %}
@@ -3724,6 +3738,20 @@ closeBtn.addEventListener('click', () => location.reload());
 {% endif %}
 {% endif %}
 </div></form>
+{% if account.admin %}
+<form method="post" action="{{ url_for('ticket_reply', ticket_id=ticket.id) }}"
+ style="margin-top:14px;background:#f4f8f5;border-radius:12px;padding:14px">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<strong>🛠️ Admin options for {{ ticket.username }}</strong>
+<label>New password (at least 6 characters)</label>
+<input name="new_password" type="text" placeholder="Type their new password">
+<div class="row">
+<button name="action" value="reset_password_close" type="submit">
+🔑 Reset password + close ticket</button>
+<button name="action" value="reset_password" class="secondary" type="submit">
+Reset password only</button>
+</div></form>
+{% endif %}
 {% endif %}
 </div>
 {% else %}
@@ -5564,7 +5592,43 @@ def ticket_reply(ticket_id):
             abort(404)
         action = request.form.get("action", "")
         text = request.form.get("message", "").strip()
-        if account.get("admin") and action in ("close", "unban_close"):
+        if account.get("admin") and action in (
+                "reset_password", "reset_password_close"):
+            new_password = request.form.get("new_password", "")
+            target = state["accounts"].get(ticket["username"])
+            if len(new_password) < 6:
+                flash(
+                    "New password must be at least 6 characters.",
+                    "error",
+                )
+            elif target is None:
+                flash("That player no longer exists.", "error")
+            else:
+                target["password"] = hash_password(new_password)
+                target["must_reset_password"] = False
+                target["banned"] = False
+                ticket["messages"].append({
+                    "sender": username,
+                    "text": "Your password has been reset. "
+                            "You can log in now.",
+                    "ts": time.time(),
+                })
+                ticket["messages"].append({
+                    "sender": ticket["username"],
+                    "text": random.choice([
+                        "thank you!! I'm back in 🙏",
+                        "you're a lifesaver, thanks JamesWW2",
+                        "YES it works now, thank you!!",
+                    ]),
+                    "ts": time.time(),
+                })
+                flash(
+                    f"Password reset for {ticket['username']} "
+                    "from their ticket."
+                )
+                if action == "reset_password_close":
+                    ticket["status"] = "closed"
+        elif account.get("admin") and action in ("close", "unban_close"):
             if text:
                 ticket["messages"].append({
                     "sender": username, "text": text, "ts": time.time(),
