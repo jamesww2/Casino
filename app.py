@@ -816,17 +816,20 @@ def ensure_bots(state):
             )
             state["accounts"][name] = account
     assign_friend_codes(state)
-    # Keep 500+ players online with natural dips and surges. The
+    # Keep around 50 players online with natural dips and surges. The
     # target drifts every few seconds so the counter is always moving.
     now = time.time()
     bots = [spec["username"] for spec in BOTS]
     if now - float(state.get("bot_online_updated") or 0) > 4:
         state["bot_online_updated"] = now
         import math
-        wave = math.sin(now / 420) * 18 + math.sin(now / 97) * 9
-        target = int(532 + wave + random.randint(-9, 9))
-        state["bot_online_target"] = max(505, min(len(bots) - 4, target))
-    online_count = int(state.get("bot_online_target") or 532)
+        wave = math.sin(now / 420) * 6 + math.sin(now / 97) * 3
+        target = int(52 + wave + random.randint(-4, 4))
+        state["bot_online_target"] = max(44, min(62, target))
+    online_count = int(state.get("bot_online_target") or 52)
+    if online_count > 62:
+        online_count = 52
+        state["bot_online_target"] = 52
     start = int(now // 180) % len(bots)
     for i, name in enumerate(bots):
         account = state["accounts"].get(name)
