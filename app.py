@@ -385,6 +385,7 @@ LOOTBOX_COST = 5000000  # $5 million per spin
 # When the whole community reaches this many wins, EVERY account
 # gets a free lootbox spin. Launch weekend goal:
 COMMUNITY_MILESTONE_WINS = 100
+COMMUNITY_POOL_MAX_PER_PERSON = 50000
 COMMUNITY_MILESTONE_REWARD = "a free lootbox spin for everyone"
 
 LOOTBOX_PRIZES = [
@@ -417,13 +418,13 @@ LOAN_AMOUNT = 2500
 LOAN_INTEREST = 0.10  # 10% — borrow $2,500, owe $2,750
 
 # =====================================================
-# 🤖 AI BOTS — EDIT THESE!
+# 👥 PLAYERS — EDIT THESE!
 # =====================================================
 # Bots hang out online, play solo games in the background, and will
 # join your table if you add them as a friend and invite them.
 # They bet, play/fold, hit/stand, confirm Final Showdowns, and chat.
 BOTS = [
-    {"username": "BotBandit", "vip": True, "balance": 85000},
+    {"username": "BanditBob", "vip": True, "balance": 85000},
     {"username": "ChipStacker", "vip": False, "balance": 42000},
     {"username": "LuckyLarry", "vip": False, "balance": 18000},
     {"username": "QueenOfCards", "vip": True, "balance": 120000},
@@ -460,6 +461,39 @@ for _i, (_first, _second) in enumerate(_BOT_NAME_PARTS):
         "vip": _i % 9 == 0,
         "balance": 5000 + (_i * 3737) % 90000,
     })
+# A much bigger crowd: 500+ players total.
+_FIRST_NAMES = [
+    "Alex", "Sam", "Jordan", "Taylor", "Casey", "Riley", "Jamie",
+    "Morgan", "Avery", "Quinn", "Skyler", "Dakota", "Emerson", "Finley",
+    "Harper", "Jesse", "Kai", "Logan", "Micah", "Noah", "Owen", "Parker",
+    "Reese", "Rowan", "Sage", "Tatum", "Wren", "Zane", "Blake", "Cameron",
+    "Devon", "Ellis", "Frankie", "Gray", "Hayden", "Indigo", "Jules",
+    "Kendall", "Lane", "Marley", "Nico", "Oakley", "Peyton", "Remy",
+    "Shiloh", "Tobin", "Vale", "Winter", "Yael", "Zephyr",
+]
+_TAGS = [
+    "Plays", "Wins", "Bets", "Cards", "Chips", "Rolls", "Luck",
+    "Stacks", "Deals", "Draws", "Folds", "Raises", "Bluffs", "Spins",
+    "Hits", "Stands", "Doubles", "Splits", "Calls", "Shuffles",
+]
+_existing = {spec["username"] for spec in BOTS}
+_i = 0
+for _first in _FIRST_NAMES:
+    for _tag in _TAGS:
+        _name = f"{_first}{_tag}"
+        if _name in _existing:
+            continue
+        _existing.add(_name)
+        BOTS.append({
+            "username": _name,
+            "vip": _i % 11 == 0,
+            "balance": 3000 + (_i * 2917) % 120000,
+        })
+        _i += 1
+        if len(BOTS) >= 564:
+            break
+    if len(BOTS) >= 564:
+        break
 BOT_CHAT_LINES = [
     "gl hf everyone 🍀", "nice hand!", "I feel a win coming…",
     "don't fold now 😏", "that was brutal lol", "gg",
@@ -627,6 +661,8 @@ def default_state():
              "jackpot_amount": 10000000,
              "jackpot_updated": 0,
              "jackpot_history": [],
+             "community_pool": 0,
+             "community_claims": {},
              "server_online": True,
              "server_message": "The casino is down for maintenance. "
                                "Check back soon!"}
@@ -675,6 +711,8 @@ def normalize_state(state):
     if not state.get("jackpot_updated"):
         state["jackpot_updated"] = time.time()
     state.setdefault("jackpot_history", [])
+    state.setdefault("community_pool", 0)
+    state.setdefault("community_claims", {})
     state.setdefault("server_online", True)
     state.setdefault(
         "server_message",
@@ -696,6 +734,15 @@ def normalize_state(state):
             admin=True,
             must_reset_password=not bool(admin_password),
         )
+    if "BotBandit" in state["accounts"] and \
+            "BanditBob" not in state["accounts"]:
+        state["accounts"]["BanditBob"] = state["accounts"].pop("BotBandit")
+        for _account in state["accounts"].values():
+            for _field in ("friends", "friend_requests"):
+                _account[_field] = [
+                    "BanditBob" if n == "BotBandit" else n
+                    for n in _account.get(_field, [])
+                ]
     for username, account in state["accounts"].items():
         base = default_account(username, account.get("password", ""))
         for key, value in base.items():
@@ -754,17 +801,17 @@ def ensure_bots(state):
             )
             state["accounts"][name] = account
     assign_friend_codes(state)
-    # Keep 50+ bots online with natural dips and surges. The target
-    # drifts every ~20 seconds so the counter is always moving.
+    # Keep 500+ players online with natural dips and surges. The
+    # target drifts every few seconds so the counter is always moving.
     now = time.time()
     bots = [spec["username"] for spec in BOTS]
-    if now - float(state.get("bot_online_updated") or 0) > 20:
+    if now - float(state.get("bot_online_updated") or 0) > 4:
         state["bot_online_updated"] = now
         import math
-        wave = math.sin(now / 420) * 7 + math.sin(now / 97) * 3
-        target = int(57 + wave + random.randint(-4, 4))
-        state["bot_online_target"] = max(46, min(len(bots), target))
-    online_count = int(state.get("bot_online_target") or 55)
+        wave = math.sin(now / 420) * 18 + math.sin(now / 97) * 9
+        target = int(532 + wave + random.randint(-9, 9))
+        state["bot_online_target"] = max(505, min(len(bots) - 4, target))
+    online_count = int(state.get("bot_online_target") or 532)
     start = int(now // 180) % len(bots)
     for i, name in enumerate(bots):
         account = state["accounts"].get(name)
@@ -804,7 +851,7 @@ def simulate_bots(state):
                 random.random() < BOT_JACKPOT_WIN_CHANCE:
             account["balance"] = round(account["balance"] + jackpot, 2)
             state.setdefault("jackpot_history", []).append(
-                f"{date.today()}: 🤖 {name} won {money(jackpot)}"
+                f"{date.today()}: {name} won {money(jackpot)}"
             )
             state["jackpot_history"] = state["jackpot_history"][-20:]
             state["jackpot_amount"] = JACKPOT_RESET
@@ -1071,9 +1118,9 @@ def run_server_tests(state):
 
     bots = [n for n, a in accounts.items() if a.get("bot")]
     bots_online = sum(1 for n in bots if is_online(accounts[n]))
-    add("AI bots", len(bots) >= 50,
-        f"{len(bots)} bots, {bots_online} online right now"
-        + ("" if len(bots) >= 50 else " — fewer than expected!"))
+    add("Players online", len(bots) >= 500,
+        f"{bots_online} of {len(bots)} players online right now"
+        + ("" if len(bots) >= 500 else " — fewer than expected!"))
 
     tables = state.get("tables", {})
     stuck_bets = []
@@ -1770,7 +1817,7 @@ def bot_open_ban_ticket(state, bot_name):
     ticket = {
         "id": secrets.token_hex(4),
         "username": bot_name,
-        "subject": f"🤖 {bot_name} ban appeal",
+        "subject": f"{bot_name} ban appeal",
         "status": "open",
         "created": time.time(),
         "messages": [{
@@ -1820,7 +1867,7 @@ def process_bots(state, table):
                 table["players"].append(name)
                 table["invited"].remove(name)
                 account["last_seen"] = time.time()
-                table_log(table, f"🤖 {name} joined the table")
+                table_log(table, f"{name} joined the table")
                 bot_chat(state, table, name, chance=0.6)
                 acted = True
         for name in list(table["players"]):
@@ -1850,7 +1897,7 @@ def process_bots(state, table):
                     "hand_name": "", "result": "", "pair_plus_result": "",
                     "payout": 0,
                 }
-                table_log(table, f"🤖 {name} bet {money(ante)}")
+                table_log(table, f"{name} bet {money(ante)}")
                 acted = True
                 maybe_deal(state, table)
                 break
@@ -1863,10 +1910,10 @@ def process_bots(state, table):
                         account["balance"] - bet["ante"], 2
                     )
                     bet["play"] = bet["ante"]
-                    table_log(table, f"🤖 {name} plays")
+                    table_log(table, f"{name} plays")
                 else:
                     bet["folded"] = True
-                    table_log(table, f"🤖 {name} folds")
+                    table_log(table, f"{name} folds")
                 bet["decided"] = True
                 acted = True
                 maybe_showdown(state, table)
@@ -1885,7 +1932,7 @@ def process_bots(state, table):
                         bet["hand"].append(deck.pop())
                     bet["decided"] = True
                     table_log(
-                        table, f"🤖 {name} doubles ({hand_value(bet['hand'])})"
+                        table, f"{name} doubles ({hand_value(bet['hand'])})"
                     )
                 elif total < 17:
                     if deck:
@@ -1894,11 +1941,11 @@ def process_bots(state, table):
                     if hand_value(bet["hand"]) >= 21:
                         bet["decided"] = True
                     table_log(
-                        table, f"🤖 {name} hits ({hand_value(bet['hand'])})"
+                        table, f"{name} hits ({hand_value(bet['hand'])})"
                     )
                 else:
                     bet["decided"] = True
-                    table_log(table, f"🤖 {name} stands on {total}")
+                    table_log(table, f"{name} stands on {total}")
                 acted = True
                 maybe_finish_blackjack(state, table)
                 break
@@ -1908,7 +1955,7 @@ def process_bots(state, table):
                 table.setdefault("confirmations", []).append(name)
                 table_log(
                     table,
-                    f"👑 🤖 {name} CONFIRMED — all in with "
+                    f"👑 {name} CONFIRMED — all in with "
                     f"{money(account.get('balance', 0))}!",
                 )
                 bot_chat(state, table, name, chance=0.8)
@@ -2336,12 +2383,38 @@ BASE = """
     try {
       const r = await fetch('/online.json');
       const d = await r.json();
-      el.textContent = '🟢 ' + d.online + ' online (' + d.players_online +
-        ' players · 🤖 ' + d.bots_online + ' bots)';
+      el.textContent = '🟢 ' + d.online + ' online';
     } catch(e) {}
   }
   refresh();
-  setInterval(refresh, 5000);
+  setInterval(refresh, 2000);
+function fmtMoney(n){return '$'+Number(n).toLocaleString(undefined,
+  {minimumFractionDigits:2,maximumFractionDigits:2});}
+async function updateLiveStats(){
+  const balanceEl=document.getElementById('live-balance');
+  const poolEl=document.getElementById('live-pool');
+  const mileEl=document.getElementById('live-milestone');
+  const barEl=document.getElementById('live-milestone-bar');
+  const boardEl=document.getElementById('live-leaderboard');
+  if(!balanceEl && !poolEl && !boardEl) return;
+  try{
+    const r=await fetch('/stats.json'); const d=await r.json();
+    if(balanceEl && d.balance!==null && d.balance!==undefined)
+      balanceEl.textContent=fmtMoney(d.balance);
+    if(poolEl) poolEl.textContent=fmtMoney(d.community_pool);
+    if(mileEl) mileEl.textContent=d.community_wins+' / '+
+      d.milestone_goal+' community wins';
+    if(barEl) barEl.style.width=Math.min(100,
+      100*d.community_wins/d.milestone_goal)+'%';
+    if(boardEl && d.leaderboard){
+      boardEl.innerHTML=d.leaderboard.map((p,i)=>
+        '<tr><td>'+(i+1)+'</td><td>'+(p.vip?'👑 ':'')+
+        p.name.replace(/[<>&"]/g,'')+'</td><td>'+fmtMoney(p.balance)+
+        (p.streak>=2?' 🔥'+p.streak:'')+'</td></tr>').join('');
+    }
+  }catch(e){}
+}
+updateLiveStats(); setInterval(updateLiveStats, 2000);
 })();
 // Remember accounts used on this device (usernames only, never passwords)
 // so switching accounts is one tap.
@@ -2534,7 +2607,7 @@ TEMPLATES = {
     "dashboard.html": """{% extends "base.html" %}{% block content %}
 <div class="card hero">
  <h1>{% if account.vip %}👑 {{ account.username }}{% else %}{{ account.username }}{% endif %}</h1>
- <div class="balance">{{ money(account.balance) }}</div>
+ <div class="balance" id="live-balance">{{ money(account.balance) }}</div>
  <div class="stat-chips">
   <span class="chip">{{ '👑 VIP' if account.vip else 'Regular member' }}{% if account.admin %} · Admin{% endif %}</span>
   <span class="chip">🔥 {{ account.win_streak or 0 }} win streak (best {{ account.best_win_streak or 0 }})</span>
@@ -2554,6 +2627,28 @@ TEMPLATES = {
  </div>
 </div>
 <div class="dash-grid">
+<div class="card"><h2>💰 Community Money Pool</h2>
+<p class="big" id="live-pool">{{ money(community_pool) }}</p>
+{% if community_pool > 0 %}
+<p>Free money for the community! Take up to
+<strong>{{ money(community_max) }}</strong> per person.
+You've taken <strong>{{ money(community_claimed) }}</strong> so far.</p>
+{% if community_claimed < community_max %}
+<form method="post" action="{{ url_for('community_pool_claim') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Take amount ($)</label>
+<input name="amount" type="number" step="0.01" min="0.01"
+ max="{{ [community_max - community_claimed, community_pool]|min }}"
+ value="{{ [community_max - community_claimed, community_pool]|min }}">
+<button type="submit">💰 Take from the pool</button></form>
+{% else %}
+<p class="muted">You've taken your {{ money(community_max) }} max from
+this pool.</p>
+{% endif %}
+{% else %}
+<p class="muted">The pool is empty right now. When an admin fills it,
+everyone can take up to {{ money(community_max) }} each.</p>
+{% endif %}</div>
 <div class="card"><h2>🏴‍☠️ Pirate Token</h2>
 <div class="row">
 <img src="{{ pirate_token_image }}" alt="Fortnite Pirate Shop Token"
@@ -2595,9 +2690,9 @@ cash it in for yourself, or give the {{ money(pirate_token_value) }} to a friend
 <p class="big">🎉 {{ milestone_wins }}/{{ milestone_goal }} wins — MILESTONE REACHED!</p>
 <p>Everyone got a free lootbox spin. 🎁 <a href="{{ url_for('lootbox') }}">Open your lootbox</a></p>
 {% else %}
-<p class="big">{{ milestone_wins }} / {{ milestone_goal }} community wins</p>
+<p class="big" id="live-milestone">{{ milestone_wins }} / {{ milestone_goal }} community wins</p>
 <div style="background:#ddd;border-radius:10px;height:22px;overflow:hidden">
-<div style="background:#b8860b;height:22px;width:{{ (100 * milestone_wins / milestone_goal)|round(1) }}%"></div></div>
+<div id="live-milestone-bar" style="background:#b8860b;height:22px;width:{{ (100 * milestone_wins / milestone_goal)|round(1) }}%"></div></div>
 <p>When the community hits <strong>{{ milestone_goal }} wins</strong> this launch
 weekend, <strong>everyone gets a free lootbox spin</strong>! Every blackjack
 and poker win counts.</p>
@@ -2652,11 +2747,12 @@ and poker win counts.</p>
 {% endif %}
 <div class="card"><h2>Leaderboard</h2>
 <table><tr><th>#</th><th>Player</th><th>Balance</th></tr>
+<tbody id="live-leaderboard">
 {% for name, other in leaderboard %}
 <tr><td>{{ loop.index }}</td>
-<td>{% if other.bot %}🤖 {% endif %}{% if other.vip %}<span class="vip">👑 {{ name }}</span>{% else %}{{ name }}{% endif %}</td>
+<td>{% if other.vip %}<span class="vip">👑 {{ name }}</span>{% else %}{{ name }}{% endif %}</td>
 <td>{{ money(other.balance) }}{% if (other.win_streak or 0) >= 2 %}
- 🔥{{ other.win_streak }}{% endif %}</td></tr>{% endfor %}</table></div>
+ 🔥{{ other.win_streak }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 <div class="card"><h2>Change password</h2>
 <form method="post" action="{{ url_for('change_password') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -2788,7 +2884,10 @@ and poker win counts.</p>
 <div class="action-group"><h4>🎉 Event money — give every player</h4>
 <input name="amount" type="number" step="0.01" min="0" placeholder="Amount $ for everyone">
 <div class="row"><button name="action" value="give_everyone_money" type="submit">Give everyone money</button>
-<button name="action" value="give_everyone_lootbox" class="secondary" type="submit">Give everyone a free lootbox</button></div></div>
+<button name="action" value="give_everyone_lootbox" class="secondary" type="submit">Give everyone a free lootbox</button>
+<button name="action" value="community_pool_add" type="submit">💰 Add amount to community pool</button></div>
+<p class="muted">Community pool: <strong>{{ money(stats.community_pool) }}</strong>
+— players can each take up to $50,000.</p></div>
 <div class="action-group"><h4>🖥️ Server settings</h4>
 <p>Server is currently
 <strong>{{ '🟢 ONLINE' if stats.server_online else '🔴 OFFLINE — players only see the down screen' }}</strong></p>
@@ -2986,13 +3085,13 @@ You add them with their code:</p>
 {% endfor %}</div>
 {% endif %}
 
-<div class="card"><h2>🤖 AI Bots</h2>
+<div class="card"><h2>👥 Players</h2>
 <p class="muted">Bots are always around. Add one as a friend, invite them
 to a table, and they'll play (and chat) with you.</p>
 <div style="max-height:380px;overflow:auto">
 {% for bot in bots %}
 <div class="row" style="justify-content:space-between;border-bottom:1px solid #eee;padding:8px 0">
-<span>{{ '🟢' if bot.online else '⚪' }} 🤖 {% if bot.vip %}👑 {% endif %}<strong>{{ bot.username }}</strong>
+<span>{{ '🟢' if bot.online else '⚪' }} {% if bot.vip %}👑 {% endif %}<strong>{{ bot.username }}</strong>
 <span class="muted">code {{ bot.friend_code }}</span></span>
 {% if bot.already_friend %}<span class="muted">Friends ✓</span>
 {% else %}
@@ -3176,7 +3275,7 @@ function render(t){
   for (const p of t.players) {
     const isMe = p.username === t.me;
     h += `<div class="card" style="box-shadow:none;border:1px solid #ddd">`;
-    h += `<h3>${p.online ? '🟢' : '⚪'} ${p.bot ? '🤖 ' : ''}${p.vip ? '👑 ' : ''}${esc(p.username)}${isMe ? ' (you)' : ''}${p.is_host ? ' · host' : ''}${p.seated ? '' : ' · left'}${p.win_streak >= 2 ? ' 🔥' + p.win_streak : ''}${p.force_win ? ' 👑 FORCE WIN ON' : ''}</h3>`;
+    h += `<h3>${p.online ? '🟢' : '⚪'} ${p.vip ? '👑 ' : ''}${esc(p.username)}${isMe ? ' (you)' : ''}${p.is_host ? ' · host' : ''}${p.seated ? '' : ' · left'}${p.win_streak >= 2 ? ' 🔥' + p.win_streak : ''}${p.force_win ? ' 👑 FORCE WIN ON' : ''}</h3>`;
     if (t.mode === 'final') h += `<p>Balance: <strong>${fmt(p.balance)}</strong>${t.phase==='confirm' ? (p.confirmed ? ' · 👑 CONFIRMED ALL IN' : ' · waiting to confirm…') : ''}</p>`;
     if (p.bet) {
       h += '<div class="hand">';
@@ -3558,7 +3657,7 @@ closeBtn.addEventListener('click', () => location.reload());
 <h2>{{ ticket.subject }}
 <span class="muted">· {{ ticket.username }} · {{ ticket.status }}</span></h2>
 {% for msg in ticket.messages %}
-<p><strong>{{ '🤖 ' if msg.sender in bot_names else '' }}{{ msg.sender }}</strong><br>
+<p><strong>{{ msg.sender }}</strong><br>
 {{ msg.text }}</p>
 {% endfor %}
 {% if ticket.status == 'open' %}
@@ -3913,6 +4012,11 @@ def index():
                 name for name in account.get("friends", [])
                 if name in state["accounts"]
             ],
+            community_pool=float(state.get("community_pool") or 0),
+            community_max=COMMUNITY_POOL_MAX_PER_PERSON,
+            community_claimed=float(
+                (state.get("community_claims") or {}).get(username, 0)
+            ),
         )
 
 
@@ -4335,6 +4439,81 @@ def online_count():
         })
 
 
+@app.post("/community-pool/claim")
+@login_required
+def community_pool_claim():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        try:
+            amount = float(request.form.get("amount") or 0)
+        except ValueError:
+            amount = 0
+        pool = float(state.get("community_pool") or 0)
+        claims = state.setdefault("community_claims", {})
+        claimed = float(claims.get(username, 0))
+        allowed = min(
+            amount, pool, COMMUNITY_POOL_MAX_PER_PERSON - claimed
+        )
+        if allowed <= 0:
+            flash(
+                "Nothing to take — the pool is empty or you've hit "
+                f"your {money(COMMUNITY_POOL_MAX_PER_PERSON)} max.",
+                "error",
+            )
+            return redirect(url_for("index"))
+        allowed = round(allowed, 2)
+        account["balance"] = round(account["balance"] + allowed, 2)
+        state["community_pool"] = round(pool - allowed, 2)
+        claims[username] = round(claimed + allowed, 2)
+        if state["community_pool"] <= 0:
+            state["community_pool"] = 0
+            state["community_claims"] = {}
+            flash(
+                f"💰 You took {money(allowed)} — that emptied the "
+                "community pool!"
+            )
+        else:
+            flash(f"💰 You took {money(allowed)} from the community pool!")
+    return redirect(url_for("index"))
+
+
+@app.get("/stats.json")
+def live_stats():
+    with state_transaction() as state:
+        if not state.get("server_online", True):
+            return jsonify({"online": 0, "server_online": False})
+        accounts = state["accounts"]
+        online = sum(1 for a in accounts.values() if is_online(a))
+        leaderboard = sorted(
+            accounts.items(),
+            key=lambda item: item[1].get("balance", 0),
+            reverse=True,
+        )[:10]
+        username = session.get("username")
+        account = accounts.get(username) if username else None
+        return jsonify({
+            "online": online,
+            "total": len(accounts),
+            "jackpot": current_jackpot(state),
+            "community_pool": float(state.get("community_pool") or 0),
+            "community_wins": int(state.get("community_wins") or 0),
+            "milestone_goal": COMMUNITY_MILESTONE_WINS,
+            "balance": account["balance"] if account else None,
+            "leaderboard": [
+                {
+                    "name": name,
+                    "balance": other.get("balance", 0),
+                    "vip": bool(other.get("vip")),
+                    "streak": int(other.get("win_streak") or 0),
+                }
+                for name, other in leaderboard
+            ],
+        })
+
+
 @app.get("/wheel")
 @login_required
 def wheel():
@@ -4725,7 +4904,7 @@ def friends_add():
                 username
             )
             flash(
-                f"🤖 {target_name} is now your friend! "
+                f"{target_name} is now your friend! "
                 "Invite them to a table."
             )
         elif username in state["accounts"][target_name].get(
@@ -5436,6 +5615,19 @@ def admin():
                 state["jackpot_updated"] = time.time()
                 flash(f"🎡 Jackpot set to {money(global_amount)}.")
                 return redirect(url_for("admin"))
+            if action == "community_pool_add" and global_amount > 0:
+                if float(state.get("community_pool") or 0) <= 0:
+                    state["community_claims"] = {}
+                state["community_pool"] = round(
+                    float(state.get("community_pool") or 0)
+                    + global_amount, 2
+                )
+                flash(
+                    f"💰 Added {money(global_amount)} to the community "
+                    f"pool — it's now {money(state['community_pool'])}. "
+                    "Players can each take up to $50,000."
+                )
+                return redirect(url_for("admin"))
             if action == "give_everyone_money" and global_amount > 0:
                 for other in state["accounts"].values():
                     other["balance"] = round(
@@ -5595,7 +5787,7 @@ def admin():
                 if target.get("bot"):
                     bot_open_ban_ticket(state, target_name)
                     flash(
-                        f"🤖 {target_name} banned — they opened a ticket "
+                        f"{target_name} banned — they opened a ticket "
                         "to argue about it. Check 🎟️ Tickets."
                     )
                 else:
@@ -5653,6 +5845,7 @@ def admin():
             ),
             "server_online": bool(state.get("server_online", True)),
             "server_message": state.get("server_message", ""),
+            "community_pool": float(state.get("community_pool") or 0),
             "pirate_tokens": sum(
                 int(p["account"].get("pirate_tokens") or 0) for p in players
             ),

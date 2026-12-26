@@ -210,3 +210,12 @@ set the jackpot amount from Global tools.
 Checks accounts, admins, friend codes, balances, bots, tables, shutdown
 refunds, jackpot, tickets, promo/lootbox/music config, milestone, server
 status and pages. Reports ✅ all OK or ❌ exactly what's off.
+
+**💰 Community Money Pool**: admins add money to the pool from Global
+tools; each player can take up to $50,000 total from a pool. When the
+pool empties, claims reset for the next pool.
+
+The casino now has 564 background players (500+ online, drifting in real
+time), no player is labelled as anything but a player, and dashboard
+stats (balance, pool, milestone, leaderboard, online count) update live
+every 2 seconds via `/stats.json`.
