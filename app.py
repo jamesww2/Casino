@@ -29,6 +29,7 @@ Security notes
 
 import hashlib
 import json
+import copy
 import os
 import random
 import re
@@ -899,7 +900,23 @@ def normalize_state(state):
     return state
 
 
+WIPE_UNDO_SECONDS = 3600  # 1 hour to undo a hard wipe
+
+
+def wipe_backup_minutes_left(state):
+    backup = state.get("wipe_backup")
+    if not backup:
+        return None
+    left = WIPE_UNDO_SECONDS - (time.time() - backup.get("ts", 0))
+    if left <= 0:
+        state.pop("wipe_backup", None)
+        return None
+    return max(1, int(left // 60))
+
+
 def ensure_bots(state):
+    if state.get("bots_disabled"):
+        return
     for spec in BOTS:
         name = spec["username"]
         if name not in state["accounts"]:
@@ -3344,6 +3361,41 @@ Best run while the server is OFF.</span>
 <button name="action" value="close_all_tables" class="danger confirm-first" type="submit">Close all tables (refund bets)</button>
 <button name="action" value="set_jackpot" class="secondary" type="submit">Set jackpot to amount</button>
 </div></div>
+</form></div>
+
+{% if wipe_minutes_left %}
+<div class="card" style="border:2px solid #ffd76a;text-align:center">
+<h2>↩️ Hard wipe can still be undone</h2>
+<p><strong>{{ wipe_minutes_left }} minute(s)</strong> left. After that
+the wiped data is gone for good.</p>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button name="action" value="undo_wipe" class="confirm-first"
+ type="submit">↩️ UNDO HARD WIPE — restore everything</button>
+</form></div>
+{% endif %}
+<div class="card" style="border:2px solid #a4262c">
+<h2>☠️ HARD WIPE — erase ALL player data</h2>
+<p>Deletes <strong>every account</strong> and wipes all money, wins,
+streaks, friends, messages, tickets, tables, the community pool and
+the jackpot. One admin account is kept (same login, balance reset).
+Background players stay off until you turn them back on.
+<strong>This cannot be undone.</strong></p>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Admin account to keep</label>
+<select name="keep_admin">
+{% for p in players %}{% if p.account.admin %}
+<option value="{{ p.name }}" {{ 'selected' if p.name == account.username }}>
+{{ p.name }}</option>
+{% endif %}{% endfor %}
+</select>
+<label>Type WIPE to confirm</label>
+<input name="confirm_wipe" placeholder="WIPE" autocomplete="off">
+<button name="action" value="hard_wipe" class="danger confirm-first"
+ type="submit">☠️ HARD WIPE EVERYTHING</button>
+<button name="action" value="enable_bots" class="secondary"
+ type="submit">Turn background players back on</button>
 </form></div>
 
 {% if stats.open_tickets %}
@@ -6375,6 +6427,98 @@ def admin():
                 state["milestone_claimed"] = False
                 flash("Community milestone reset.")
                 return redirect(url_for("admin"))
+            if action == "undo_wipe":
+                backup = state.get("wipe_backup")
+                if not backup or time.time() - backup.get("ts", 0) \
+                        > WIPE_UNDO_SECONDS:
+                    state.pop("wipe_backup", None)
+                    flash(
+                        "Undo expired — the wipe is permanent now.",
+                        "error",
+                    )
+                    return redirect(url_for("admin"))
+                restored = copy.deepcopy(backup["data"])
+                state.clear()
+                state.update(restored)
+                normalize_state(state)
+                flash(
+                    "↩️ Hard wipe undone — all player data restored."
+                )
+                return redirect(url_for("admin"))
+            if action == "enable_bots":
+                state["bots_disabled"] = False
+                ensure_bots(state)
+                flash("Background players are back on.")
+                return redirect(url_for("admin"))
+            if action == "hard_wipe":
+                if request.form.get("confirm_wipe", "").strip() != "WIPE":
+                    flash(
+                        "Hard wipe cancelled — type WIPE to confirm.",
+                        "error",
+                    )
+                    return redirect(url_for("admin"))
+                keep_name = find_username(
+                    state, request.form.get("keep_admin", "")
+                )
+                if keep_name is None or not state["accounts"][
+                    keep_name
+                ].get("admin"):
+                    flash(
+                        "Pick an admin account to keep.", "error"
+                    )
+                    return redirect(url_for("admin"))
+                kept = state["accounts"][keep_name]
+                fresh_account = default_account(
+                    keep_name,
+                    kept["password"],
+                    admin=True,
+                    vip=bool(kept.get("vip")),
+                    godly=bool(kept.get("godly")),
+                    avatar=kept.get("avatar", ""),
+                    display_name=kept.get("display_name", ""),
+                    bio=kept.get("bio", ""),
+                    banner=kept.get("banner", "black-gold"),
+                    favorite=kept.get("favorite", ""),
+                )
+                erased = len(state["accounts"]) - 1
+                backup_data = copy.deepcopy({
+                    key: value for key, value in state.items()
+                    if key != "wipe_backup"
+                })
+                state.clear()
+                state.update({
+                    "accounts": {keep_name: fresh_account},
+                    "messages": [],
+                    "games": {},
+                    "tables": {},
+                    "community_wins": 0,
+                    "milestone_claimed": False,
+                    "tickets": [],
+                    "jackpot_amount": JACKPOT_START,
+                    "jackpot_updated": time.time(),
+                    "jackpot_history": [],
+                    "community_pool": 0,
+                    "community_claims": {},
+                    "server_online": True,
+                    "server_message": (
+                        "The casino is down for maintenance. "
+                        "Check back soon!"
+                    ),
+                    "bots_disabled": True,
+                    "wipe_backup": {
+                        "ts": time.time(),
+                        "data": backup_data,
+                    },
+                })
+                normalize_state(state)
+                flash(
+                    f"☠️ HARD WIPE DONE. Erased {erased} account(s) "
+                    f"and all player data. Kept admin: {keep_name} "
+                    "(balance reset to $1,000). "
+                    "↩️ Undo is available for 1 hour in the "
+                    "Admin Panel."
+                )
+                return redirect(url_for("admin"))
             if action == "close_all_tables":
                 count = len(state.get("tables", {}))
                 for table in list(state.get("tables", {}).values()):
@@ -6578,6 +6722,7 @@ def admin():
             stats=stats,
             powerups=POWERUPS,
             server_test=state.get("server_test"),
+            wipe_minutes_left=wipe_backup_minutes_left(state),
         )
 
 

@@ -263,3 +263,8 @@ navigation (the "Invalid admin action" bug on panel resets).
 
 **✨ GODLY rank**: costs $1,000,000,000, every win pays 50,000x
 (blackjack, poker, Pair Plus). Admins can grant/revoke it in the panel.
+
+**☠️ Hard wipe** (Admin Panel): erases all player data (accounts, money,
+wins, friends, messages, tickets, tables, pool, jackpot), keeping one
+chosen admin. Type WIPE to confirm. **Undo available for 1 hour** —
+after that the backup is deleted and the wipe is permanent.
