@@ -402,6 +402,7 @@ LOOTBOX_PRIZES = [
 # Normal win chance is tiny. Force Win = guaranteed jackpot.
 WHEEL_SPIN_COST = 5000
 JACKPOT_START = 10000000
+JACKPOT_RESET = 0  # jackpot CLEARS to $0 when won, then climbs again
 JACKPOT_GROWTH_PER_SECOND = 25
 JACKPOT_WIN_CHANCE = 0.00001  # 0.001% — extremely rigged
 WHEEL_CONSOLATION = [0, 0, 0, 50, 0, 100, 0, 250, 0, 0, 500, 0]
@@ -997,7 +998,8 @@ def give_vbuck_card(account, amount):
 
 def current_jackpot(state):
     """Jackpot is always going up."""
-    amount = float(state.get("jackpot_amount") or JACKPOT_START)
+    raw = state.get("jackpot_amount")
+    amount = float(JACKPOT_START if raw is None else raw)
     updated = float(state.get("jackpot_updated") or time.time())
     grown = amount + max(0, time.time() - updated) * JACKPOT_GROWTH_PER_SECOND
     return round(grown, 2)
@@ -4241,7 +4243,7 @@ def wheel_spin():
                 + (" 👑 (Force Win)" if forced else "")
             )
             state["jackpot_history"] = state["jackpot_history"][-20:]
-            state["jackpot_amount"] = JACKPOT_START
+            state["jackpot_amount"] = JACKPOT_RESET
             state["jackpot_updated"] = time.time()
             record_result(state, username, "win")
             maybe_award_pirate_token(state, username)
