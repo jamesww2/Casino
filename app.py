@@ -418,6 +418,34 @@ BOTS = [
     {"username": "SilentShark", "vip": False, "balance": 31000},
     {"username": "PiratePete", "vip": False, "balance": 25000},
 ]
+# A big crowd of extra bots so the casino feels busy (50+ online).
+_BOT_NAME_PARTS = [
+    ("Ace", "High"), ("Card", "Shark"), ("Chip", "Chaser"),
+    ("Dice", "Roller"), ("Flush", "Finder"), ("Gold", "Rush"),
+    ("High", "Roller"), ("Jack", "Pot"), ("King", "Maker"),
+    ("Lady", "Luck"), ("Moon", "Walker"), ("Night", "Owl"),
+    ("Odds", "Maker"), ("Poker", "Face"), ("Quick", "Draw"),
+    ("River", "Rat"), ("Slot", "Machine"), ("Stack", "Attack"),
+    ("Table", "Titan"), ("Vegas", "Vince"), ("Wild", "Card"),
+    ("Bluff", "Master"), ("Cash", "Cow"), ("Double", "Down"),
+    ("Easy", "Money"), ("Fortune", "Fox"), ("Golden", "Boy"),
+    ("Hot", "Streak"), ("Iron", "Mike"), ("Joker", "Wild"),
+    ("Karma", "Kid"), ("Lucky", "Lou"), ("Money", "Mike"),
+    ("Neon", "Nights"), ("One", "Eyed"), ("Pit", "Boss"),
+    ("Quiet", "Storm"), ("Royal", "Flush"), ("Slick", "Rick"),
+    ("Turbo", "Tim"), ("Ultra", "Violet"), ("Velvet", "Vic"),
+    ("Whale", "Watcher"), ("Xtra", "Luck"), ("Young", "Gun"),
+    ("Zero", "Cool"), ("Alpha", "Wolf"), ("Beta", "Fish"),
+    ("Cosmic", "Carl"), ("Delta", "Dan"), ("Echo", "Echo"),
+    ("Fancy", "Pants"), ("Grim", "Reaper"), ("Happy", "Gilmore"),
+    ("Ice", "Cold"), ("Jolly", "Roger"),
+]
+for _i, (_first, _second) in enumerate(_BOT_NAME_PARTS):
+    BOTS.append({
+        "username": f"{_first}{_second}",
+        "vip": _i % 9 == 0,
+        "balance": 5000 + (_i * 3737) % 90000,
+    })
 BOT_CHAT_LINES = [
     "gl hf everyone 🍀", "nice hand!", "I feel a win coming…",
     "don't fold now 😏", "that was brutal lol", "gg",
@@ -581,6 +609,7 @@ def default_state():
     """
     state = {"accounts": {}, "messages": [], "games": {}, "tables": {},
              "community_wins": 0, "milestone_claimed": False,
+             "tickets": [],
              "server_online": True,
              "server_message": "The casino is down for maintenance. "
                                "Check back soon!"}
@@ -624,6 +653,7 @@ def normalize_state(state):
     state.setdefault("tables", {})
     state.setdefault("community_wins", 0)
     state.setdefault("milestone_claimed", False)
+    state.setdefault("tickets", [])
     state.setdefault("server_online", True)
     state.setdefault(
         "server_message",
@@ -702,17 +732,28 @@ def ensure_bots(state):
             )
             state["accounts"][name] = account
     assign_friend_codes(state)
-    # Rotate which bots are "online" so the counter feels alive.
+    # Keep 50+ bots online with natural dips and surges. The target
+    # drifts every ~20 seconds so the counter is always moving.
     now = time.time()
     bots = [spec["username"] for spec in BOTS]
-    online_count = 4 + int(now // 300) % 4  # 4-7 bots online
-    start = int(now // 300) % len(bots)
+    if now - float(state.get("bot_online_updated") or 0) > 20:
+        state["bot_online_updated"] = now
+        import math
+        wave = math.sin(now / 420) * 7 + math.sin(now / 97) * 3
+        target = int(57 + wave + random.randint(-4, 4))
+        state["bot_online_target"] = max(46, min(len(bots), target))
+    online_count = int(state.get("bot_online_target") or 55)
+    start = int(now // 180) % len(bots)
     for i, name in enumerate(bots):
         account = state["accounts"].get(name)
         if not account:
             continue
-        if (i - start) % len(bots) < online_count:
+        if (i - start) % len(bots) < online_count \
+                and not account.get("banned"):
             account["last_seen"] = now
+        elif float(account.get("last_seen") or 0) > now - 90:
+            # This bot is in the offline part of the rotation.
+            account["last_seen"] = now - 300 - (i * 37) % 3600
         if account.get("balance", 0) < 1000:
             account["balance"] = random.choice([5000, 10000, 25000])
 
@@ -726,8 +767,9 @@ def simulate_bots(state):
     online_bots = [
         spec["username"] for spec in BOTS
         if is_online(state["accounts"].get(spec["username"], {}))
+        and not state["accounts"].get(spec["username"], {}).get("banned")
     ]
-    for name in random.sample(online_bots, min(2, len(online_bots))):
+    for name in random.sample(online_bots, min(6, len(online_bots))):
         account = state["accounts"][name]
         bet = random.choice([50, 100, 250, 500])
         if random.random() < 0.46:
@@ -1487,6 +1529,94 @@ def bot_chat(state, table, username, chance=0.35):
         table["chat"] = table["chat"][-100:]
 
 
+BOT_BAN_OPENERS = [
+    "WHY WAS I BANNED??? I did NOTHING wrong!!",
+    "excuse me?? banned for what exactly",
+    "okay this is actually ridiculous. unban me",
+    "hello?? I was in the middle of a hand. what did I do",
+    "I demand to speak to the manager. oh wait. that's you. UNBAN ME",
+    "bro I literally just got here and I'm banned??",
+]
+BOT_BAN_REPLIES_MAD = [
+    "ARE YOU SERIOUS RIGHT NOW",
+    "this is a power trip and you know it",
+    "I'm telling the other bots about this",
+    "wow. WOW. okay. see how it is",
+    "I had a win streak going and you RUINED it",
+    "fine. FINE. I'll just sit here. banned. forever apparently",
+]
+BOT_BAN_REPLIES_PLEAD = [
+    "please please please I'll be good I promise",
+    "I swear I'll never do it again (whatever it was)",
+    "look I have a family. a bot family. they need me",
+    "can we make a deal? I'll fold more. I'll chat less. anything",
+    "I'm sorry okay?? is that what you want to hear",
+    "one more chance. that's all I'm asking",
+]
+BOT_BAN_REPLIES_CALM = [
+    "okay but can you at least tell me why",
+    "how long is this ban for exactly",
+    "I respect the decision but I also hate it",
+    "can I at least keep my friend code",
+    "the other bots are going to laugh at me",
+]
+BOT_UNBAN_THANKS = [
+    "FINALLY. thank you. I mean it. mostly",
+    "I knew you'd come around 😎",
+    "freedom!! back to the tables",
+    "thank you!! I will be on my best behavior (probably)",
+]
+
+
+def bot_open_ban_ticket(state, bot_name):
+    """A banned bot opens a support ticket and argues its case."""
+    for ticket in state.setdefault("tickets", []):
+        if ticket["username"] == bot_name and ticket["status"] == "open":
+            ticket["messages"].append({
+                "sender": bot_name,
+                "text": "BANNED AGAIN??? we literally just talked about this",
+                "ts": time.time(),
+            })
+            return ticket
+    ticket = {
+        "id": secrets.token_hex(4),
+        "username": bot_name,
+        "subject": f"🤖 {bot_name} ban appeal",
+        "status": "open",
+        "created": time.time(),
+        "messages": [{
+            "sender": bot_name,
+            "text": random.choice(BOT_BAN_OPENERS),
+            "ts": time.time(),
+        }],
+    }
+    state["tickets"].append(ticket)
+    return ticket
+
+
+def bot_ticket_reply(state, ticket, admin_text):
+    bot_name = ticket["username"]
+    account = state["accounts"].get(bot_name, {})
+    if not account.get("bot"):
+        return
+    text = admin_text.lower()
+    if any(word in text for word in ("no", "stay", "never", "because",
+                                      "cheat", "spam", "rule")):
+        pool = BOT_BAN_REPLIES_MAD + BOT_BAN_REPLIES_PLEAD
+    elif any(word in text for word in ("maybe", "sorry", "apolog",
+                                        "chance", "soon", "wait")):
+        pool = BOT_BAN_REPLIES_PLEAD + BOT_BAN_REPLIES_CALM
+    else:
+        pool = (BOT_BAN_REPLIES_MAD + BOT_BAN_REPLIES_PLEAD
+                + BOT_BAN_REPLIES_CALM)
+    ticket["messages"].append({
+        "sender": bot_name,
+        "text": random.choice(pool),
+        "ts": time.time(),
+    })
+    account["last_seen"] = time.time()
+
+
 def process_bots(state, table):
     """Let AI bots act at a table: join, bet, decide, hit/stand, confirm."""
     for _ in range(30):
@@ -1495,7 +1625,8 @@ def process_bots(state, table):
         # Invited bots join the table.
         for name in list(table.get("invited", [])):
             account = state["accounts"].get(name, {})
-            if account.get("bot") and name not in table["players"] \
+            if account.get("bot") and not account.get("banned") \
+                    and name not in table["players"] \
                     and phase in ("lobby", "showdown"):
                 table["players"].append(name)
                 table["invited"].remove(name)
@@ -1880,6 +2011,7 @@ BASE = """
  <a href="{{ url_for('friends') }}">Friends</a>
  <a href="{{ url_for('shop') }}">Shop</a>
  <a href="{{ url_for('messages') }}">Messages</a>
+ <a href="{{ url_for('tickets') }}">🎟️ Tickets</a>
  {% if session.get('is_admin') %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}
  <form method="post" action="{{ url_for('switch_account') }}" style="display:inline">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1929,7 +2061,7 @@ BASE = """
     } catch(e) {}
   }
   refresh();
-  setInterval(refresh, 30000);
+  setInterval(refresh, 5000);
 })();
 // Remember accounts used on this device (usernames only, never passwords)
 // so switching accounts is one tap.
@@ -2395,6 +2527,10 @@ and poker win counts.</p>
 </div></div>
 </form></div>
 
+{% if stats.open_tickets %}
+<div class="card" style="text-align:center"><h2>🎟️ {{ stats.open_tickets }} open ticket(s)</h2>
+<p><a class="btn" href="{{ url_for('tickets') }}">Read tickets</a></p></div>
+{% endif %}
 <div class="admin-grid" id="player-grid">
 {% for player in players %}
 {% set name = player.name %}{% set other = player.account %}
@@ -2540,6 +2676,7 @@ You add them with their code:</p>
 <div class="card"><h2>🤖 AI Bots</h2>
 <p class="muted">Bots are always around. Add one as a friend, invite them
 to a table, and they'll play (and chat) with you.</p>
+<div style="max-height:380px;overflow:auto">
 {% for bot in bots %}
 <div class="row" style="justify-content:space-between;border-bottom:1px solid #eee;padding:8px 0">
 <span>{{ '🟢' if bot.online else '⚪' }} 🤖 {% if bot.vip %}👑 {% endif %}<strong>{{ bot.username }}</strong>
@@ -2552,7 +2689,7 @@ to a table, and they'll play (and chat) with you.</p>
 <button type="submit">Add bot</button></form>
 {% endif %}
 </div>
-{% endfor %}</div>
+{% endfor %}</div></div>
 <div class="card"><h2>Your friends ({{ friends|length }})</h2>
 {% for friend in friends %}
 <div class="row"><span>{{ '🟢' if friend.online else '⚪' }}
@@ -3088,6 +3225,47 @@ document.querySelectorAll('.open-btn').forEach(btn => {
 });
 closeBtn.addEventListener('click', () => location.reload());
 </script>
+{% endblock %}""",
+    "tickets.html": """{% extends "base.html" %}{% block content %}
+<div class="card"><h1>🎟️ Support Tickets</h1>
+<p class="muted">{{ 'All tickets (you are admin). Bots open tickets when banned and will argue with you.'
+ if account.admin else 'Your tickets with the admin.' }}</p></div>
+
+{% if not account.admin %}
+<div class="card"><h2>Open a ticket</h2>
+<form method="post" action="{{ url_for('ticket_create') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Subject</label><input name="subject" required maxlength="120">
+<label>Message</label><textarea name="message" required rows="3"></textarea>
+<button type="submit">Open ticket</button></form></div>
+{% endif %}
+
+{% for ticket in tickets %}
+<div class="card">
+<h2>{{ ticket.subject }}
+<span class="muted">· {{ ticket.username }} · {{ ticket.status }}</span></h2>
+{% for msg in ticket.messages %}
+<p><strong>{{ '🤖 ' if msg.sender in bot_names else '' }}{{ msg.sender }}</strong><br>
+{{ msg.text }}</p>
+{% endfor %}
+{% if ticket.status == 'open' %}
+<form method="post" action="{{ url_for('ticket_reply', ticket_id=ticket.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Reply</label><textarea name="message" required rows="2"></textarea>
+<div class="row">
+<button type="submit">Send reply</button>
+{% if account.admin %}
+<button name="action" value="close" class="secondary" type="submit">Close ticket</button>
+{% if ticket.username in bot_names %}
+<button name="action" value="unban_close" type="submit">Unban {{ ticket.username }} + close</button>
+{% endif %}
+{% endif %}
+</div></form>
+{% endif %}
+</div>
+{% else %}
+<div class="card"><p>No tickets. Peace and quiet.</p></div>
+{% endfor %}
 {% endblock %}""",
 }
 
@@ -4575,6 +4753,95 @@ def messages():
         )
 
 
+@app.get("/tickets")
+@login_required
+def tickets():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        visible = [
+            ticket for ticket in reversed(state.get("tickets", []))
+            if account.get("admin") or ticket["username"] == username
+        ]
+        return render_template(
+            "tickets.html",
+            account=account,
+            tickets=visible,
+            bot_names={spec["username"] for spec in BOTS},
+        )
+
+
+@app.post("/tickets/create")
+@login_required
+def ticket_create():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        subject = request.form.get("subject", "").strip()[:120]
+        text = request.form.get("message", "").strip()
+        if subject and text:
+            state.setdefault("tickets", []).append({
+                "id": secrets.token_hex(4),
+                "username": username,
+                "subject": subject,
+                "status": "open",
+                "created": time.time(),
+                "messages": [{
+                    "sender": username, "text": text, "ts": time.time(),
+                }],
+            })
+            flash("Ticket opened.")
+    return redirect(url_for("tickets"))
+
+
+@app.post("/tickets/<ticket_id>/reply")
+@login_required
+def ticket_reply(ticket_id):
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        ticket = next(
+            (t for t in state.get("tickets", []) if t["id"] == ticket_id),
+            None,
+        )
+        if ticket is None or not (
+            account.get("admin") or ticket["username"] == username
+        ):
+            abort(404)
+        action = request.form.get("action", "")
+        text = request.form.get("message", "").strip()
+        if account.get("admin") and action in ("close", "unban_close"):
+            if text:
+                ticket["messages"].append({
+                    "sender": username, "text": text, "ts": time.time(),
+                })
+            if action == "unban_close":
+                target = state["accounts"].get(ticket["username"])
+                if target:
+                    target["banned"] = False
+                    ticket["messages"].append({
+                        "sender": ticket["username"],
+                        "text": random.choice(BOT_UNBAN_THANKS),
+                        "ts": time.time(),
+                    })
+                    flash(f"{ticket['username']} unbanned.")
+            ticket["status"] = "closed"
+            flash("Ticket closed.")
+        elif text and ticket["status"] == "open":
+            ticket["messages"].append({
+                "sender": username, "text": text, "ts": time.time(),
+            })
+            if account.get("admin"):
+                bot_ticket_reply(state, ticket, text)
+    return redirect(url_for("tickets"))
+
+
 @app.route("/admin", methods=["GET", "POST"])
 @login_required
 def admin():
@@ -4747,9 +5014,25 @@ def admin():
                     flash(f"Password reset for {target_name}.")
             elif action == "ban" and target_name != "ADMIN":
                 target["banned"] = True
-                flash(f"{target_name} banned.")
+                if target.get("bot"):
+                    bot_open_ban_ticket(state, target_name)
+                    flash(
+                        f"🤖 {target_name} banned — they opened a ticket "
+                        "to argue about it. Check 🎟️ Tickets."
+                    )
+                else:
+                    flash(f"{target_name} banned.")
             elif action == "unban":
                 target["banned"] = False
+                if target.get("bot"):
+                    for ticket in state.get("tickets", []):
+                        if ticket["username"] == target_name \
+                                and ticket["status"] == "open":
+                            ticket["messages"].append({
+                                "sender": target_name,
+                                "text": random.choice(BOT_UNBAN_THANKS),
+                                "ts": time.time(),
+                            })
                 flash(f"{target_name} unbanned.")
             elif action == "delete" and target_name != "ADMIN":
                 del state["accounts"][target_name]
@@ -4786,6 +5069,10 @@ def admin():
             "milestone_goal": COMMUNITY_MILESTONE_WINS,
             "milestone_claimed": bool(state.get("milestone_claimed")),
             "open_tables": len(state.get("tables", {})),
+            "open_tickets": sum(
+                1 for t in state.get("tickets", [])
+                if t.get("status") == "open"
+            ),
             "server_online": bool(state.get("server_online", True)),
             "server_message": state.get("server_message", ""),
             "pirate_tokens": sum(

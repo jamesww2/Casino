@@ -179,3 +179,11 @@ the down screen so they can turn it back on.
 
 The music player can be hidden with the **Hide ✕** button (remembered per
 device); tap the floating 🎸 button to bring it back.
+
+**🎟️ Tickets**: players can open support tickets; admins reply/close from
+the Tickets page. Banning a bot makes it open a ban-appeal ticket and argue
+back (sometimes mad, sometimes pleading) until unbanned or closed.
+
+The bot crowd is now 64 AI players with **50+ online** at a time — the
+online counter updates every 5 seconds and naturally dips and surges as
+bots come and go.
