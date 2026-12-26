@@ -155,3 +155,19 @@ next/previous, progress, equalizer animation, and a playlist (Tool,
 Metallica, Black Sabbath, Led Zeppelin, Pink Floyd, AC/DC). Silent for
 now — add an audio URL to a track's `"src"` in the editable
 `MUSIC_TRACKS` section of `app.py` to make it play.
+
+More bands in the playlist (Rush, Iron Maiden, Judas Priest, Megadeth,
+Pantera, Alice in Chains, Soundgarden, Rage Against the Machine, System of
+a Down, Mastodon, Opeth, Dream Theater, Deep Purple, Dio, Ozzy, Guns N'
+Roses) with **album artwork** shown in the player and playlist.
+
+**🏦 Loans**: only when your balance is $0 — borrow $2,500, owe $2,750
+(10% interest), repay any amount from the dashboard. Admins can clear a
+player's loan debt.
+
+**🤖 AI bots**: 8 bots (BotBandit, QueenOfCards, AllInAndy, …) hang out
+online, play background games, and count for the leaderboard, win streaks,
+Pirate Token drops, and the community milestone like everyone else. Add a
+bot as a friend on the Friends page and invite them to any table — they'll
+join, bet, play/fold, hit/stand/double, confirm Final Showdowns, and chat.
+An **online player counter** in the header shows players + bots online.

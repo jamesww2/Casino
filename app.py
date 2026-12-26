@@ -395,24 +395,100 @@ LOOTBOX_PRIZES = [
 ]
 
 # =====================================================
+# 🏦 LOANS — EDIT THESE!
+# =====================================================
+# Loans are ONLY available when a player has no money (balance $0).
+# They borrow LOAN_AMOUNT and owe it back plus LOAN_INTEREST.
+LOAN_AMOUNT = 2500
+LOAN_INTEREST = 0.10  # 10% — borrow $2,500, owe $2,750
+
+# =====================================================
+# 🤖 AI BOTS — EDIT THESE!
+# =====================================================
+# Bots hang out online, play solo games in the background, and will
+# join your table if you add them as a friend and invite them.
+# They bet, play/fold, hit/stand, confirm Final Showdowns, and chat.
+BOTS = [
+    {"username": "BotBandit", "vip": True, "balance": 85000},
+    {"username": "ChipStacker", "vip": False, "balance": 42000},
+    {"username": "LuckyLarry", "vip": False, "balance": 18000},
+    {"username": "QueenOfCards", "vip": True, "balance": 120000},
+    {"username": "FoldMaster", "vip": False, "balance": 9000},
+    {"username": "AllInAndy", "vip": True, "balance": 64000},
+    {"username": "SilentShark", "vip": False, "balance": 31000},
+    {"username": "PiratePete", "vip": False, "balance": 25000},
+]
+BOT_CHAT_LINES = [
+    "gl hf everyone 🍀", "nice hand!", "I feel a win coming…",
+    "don't fold now 😏", "that was brutal lol", "gg",
+    "one more round?", "the dealer is scared of me",
+    "🏴‍☠️ pirate token pls", "my streak is alive 🔥",
+]
+
+# =====================================================
 # 🎸 MUSIC PLAYER — EDIT THE PLAYLIST!
 # =====================================================
 # Add/remove songs here. "src" is an audio file URL — leave it empty
 # for silent mode (player still works, just no sound yet). When you
 # have an mp3 link, paste it in "src" and that song will play.
+# "art" is the album picture shown in the player.
 MUSIC_TRACKS = [
-    {"artist": "Tool", "title": "Schism", "duration": 407, "src": ""},
-    {"artist": "Tool", "title": "Forty Six & 2", "duration": 363, "src": ""},
-    {"artist": "Tool", "title": "Lateralus", "duration": 576, "src": ""},
-    {"artist": "Tool", "title": "Sober", "duration": 305, "src": ""},
-    {"artist": "Metallica", "title": "Master of Puppets", "duration": 515, "src": ""},
-    {"artist": "Metallica", "title": "One", "duration": 447, "src": ""},
-    {"artist": "Metallica", "title": "Enter Sandman", "duration": 331, "src": ""},
-    {"artist": "Metallica", "title": "Fade to Black", "duration": 417, "src": ""},
-    {"artist": "Black Sabbath", "title": "War Pigs", "duration": 475, "src": ""},
-    {"artist": "Led Zeppelin", "title": "Kashmir", "duration": 509, "src": ""},
-    {"artist": "Pink Floyd", "title": "Comfortably Numb", "duration": 383, "src": ""},
-    {"artist": "AC/DC", "title": "Back in Black", "duration": 255, "src": ""},
+    {"artist": "Tool", "title": "Schism", "album": "Lateralus", "duration": 407,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/fb/99/8c/fb998c1e-1a11-2434-0fa7-0d90beba5d2b/886447824764.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Tool", "title": "Forty Six & 2", "album": "Ænima", "duration": 364,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/be/e3/59/bee35988-338f-f01a-6271-ceefdd3f8925/886447824757.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Tool", "title": "Lateralus", "album": "Lateralus", "duration": 564,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/fb/99/8c/fb998c1e-1a11-2434-0fa7-0d90beba5d2b/886447824764.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Tool", "title": "Sober", "album": "Ænima", "duration": 364,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/be/e3/59/bee35988-338f-f01a-6271-ceefdd3f8925/886447824757.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Metallica", "title": "Master of Puppets", "album": "Master of Puppets (Deluxe Box Set)", "duration": 515,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/b8/5a/82/b85a8259-60d9-bfaa-770a-2baac8380e87/858978005196.png/300x300bb.jpg", "src": ""},
+    {"artist": "Metallica", "title": "One", "album": "...And Justice for All (Deluxe Box Set)", "duration": 446,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/f3/83/b5f38312-5b95-9a09-fcb9-5622dd5ea077/858978005820.png/300x300bb.jpg", "src": ""},
+    {"artist": "Metallica", "title": "Enter Sandman", "album": "Metallica (Deluxe Box Set)", "duration": 331,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/2e/94/95/2e9495d7-dfe3-ddc8-87ef-6ef797a60218/850007452056.png/300x300bb.jpg", "src": ""},
+    {"artist": "Metallica", "title": "Fade to Black", "album": "Ride the Lightning (Remastered) [2016 Remastered Version]", "duration": 417,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Features125/v4/0f/7a/74/0f7a7472-92fa-e77d-384a-1e4304705e83/dj.jbiruenb.png/300x300bb.jpg", "src": ""},
+    {"artist": "Black Sabbath", "title": "War Pigs", "album": "Paranoid", "duration": 474,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/be/27/91/be279120-2285-16c6-c7ba-9d6643d4a948/075992732727.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Led Zeppelin", "title": "Kashmir", "album": "Physical Graffiti (Remastered)", "duration": 517,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/82/6c/5d/826c5d66-67b7-62f2-4d78-dd3c7b415e08/dj.pifhrvpa.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Pink Floyd", "title": "Comfortably Numb", "album": "The Wall", "duration": 382,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/3e/17/ec/3e17ec6d-f980-c64f-19e0-a6fd8bbf0c10/886445635850.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "AC/DC", "title": "Back in Black", "album": "Back In Black", "duration": 256,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/1e/14/58/1e145814-281a-58e0-3ab1-145f5d1af421/886443673441.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Rush", "title": "Tom Sawyer", "album": "Moving Pictures (40th Anniversary Super Deluxe)", "duration": 276,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/9e/84/e9/9e84e984-e923-de7d-16e5-982b2cdd1d98/21UMGIM68387.rgb.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Iron Maiden", "title": "The Trooper", "album": "Piece of Mind (2015 Remaster)", "duration": 252,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/f8/cd/38/f8cd3816-a840-209a-e9f6-cf3f3e47da21/0881034134455.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Judas Priest", "title": "Painkiller", "album": "Painkiller (Bonus Track Version)", "duration": 365,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/d0/f4/d9/d0f4d907-d333-1c26-703d-7245a348a519/dj.xjjnnhmb.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Megadeth", "title": "Holy Wars... The Punishment Due", "album": "Rust In Peace (2004 Remix / Expanded Edition)", "duration": 395,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/1d/98/fa/1d98fa0e-9d9f-b259-12c7-dca7ef1f6fa8/13UABIM52455.rgb.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Pantera", "title": "Cowboys from Hell", "album": "Cowboys from Hell (Deluxe Edition)", "duration": 422,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/78/61/6c/78616c29-9999-48f7-cea9-8ed5794dbcaa/mzi.htnwpowi.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Alice in Chains", "title": "Would?", "album": "Dirt (Remastered)", "duration": 206,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/54/26/62/5426627b-4707-7867-acc0-ce616d250381/074645247526.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Soundgarden", "title": "Black Hole Sun", "album": "Superunknown (20th Anniversary)", "duration": 318,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/ae/b6/d6/aeb6d672-2004-41eb-ccba-e2964643a2bc/06UMGIM18607.rgb.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Rage Against the Machine", "title": "Killing in the Name", "album": "The Battle of Mexico City (Live)", "duration": 308,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/b0/8c/dd/b08cdd66-9c18-b724-5b50-770007804f0e/886448665946.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "System of a Down", "title": "Chop Suey!", "album": "Toxicity", "duration": 210,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/82/51/52/825152b4-9423-b23b-c036-cc67ead732d4/888888046775.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Mastodon", "title": "Blood and Thunder", "album": "Leviathan", "duration": 228,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/6c/63/d8/6c63d817-9e0b-07a3-a756-e468186302cb/s06.qdagdxdw.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Opeth", "title": "Ghost of Perdition", "album": "Ghost Reveries", "duration": 629,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music/43/e7/5c/mzi.blsuoftj.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Dream Theater", "title": "Pull Me Under", "album": "Images and Words", "duration": 493,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/62/02/e1/6202e1a9-e297-848e-c3c2-e4571fc8d2e0/mzi.opgeoigt.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Deep Purple", "title": "Highway Star", "album": "Machine Head", "duration": 366,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/09/70/d0/0970d0fa-a46d-049b-125c-d131171fce1c/603497877393.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Dio", "title": "Holy Diver", "album": "Holy Diver", "duration": 354,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e4/8e/9a/e48e9aa6-1488-8b71-82eb-0b856d1034d2/mzm.txbqniop.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Ozzy Osbourne", "title": "Crazy Train", "album": "Blizzard of Ozz (40th Anniversary Expanded Edition)", "duration": 293,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/92/06/bd/9206bdb3-453a-db69-44f4-c4b5bfe33510/886448748045.jpg/300x300bb.jpg", "src": ""},
+    {"artist": "Guns N' Roses", "title": "Sweet Child O' Mine", "album": "Appetite For Destruction", "duration": 356,
+     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/a0/4d/c4/a04dc484-03cc-02aa-fa82-5334fcb4bc16/18UMGIM24878.rgb.jpg/300x300bb.jpg", "src": ""},
 ]
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{3,24}$")
@@ -483,6 +559,9 @@ def default_account(username, password_hash, admin=False, **overrides):
         "win_streak": 0,
         "best_win_streak": 0,
         "force_win": False,
+        "loan_debt": 0,
+        "bot": False,
+        "loans_taken": 0,
         "redeemed_promos": [],
         "lootbox_history": [],
         "friends": [],
@@ -599,7 +678,55 @@ def normalize_state(state):
             account["vbucks"] = 0
     assign_friend_codes(state)
     prune_tables(state)
+    ensure_bots(state)
+    simulate_bots(state)
     return state
+
+
+def ensure_bots(state):
+    for spec in BOTS:
+        name = spec["username"]
+        if name not in state["accounts"]:
+            account = default_account(
+                name, locked_password_hash(), balance=spec["balance"],
+                vip=spec["vip"], bot=True, must_reset_password=True,
+            )
+            state["accounts"][name] = account
+    assign_friend_codes(state)
+    # Rotate which bots are "online" so the counter feels alive.
+    now = time.time()
+    bots = [spec["username"] for spec in BOTS]
+    online_count = 4 + int(now // 300) % 4  # 4-7 bots online
+    start = int(now // 300) % len(bots)
+    for i, name in enumerate(bots):
+        account = state["accounts"].get(name)
+        if not account:
+            continue
+        if (i - start) % len(bots) < online_count:
+            account["last_seen"] = now
+        if account.get("balance", 0) < 1000:
+            account["balance"] = random.choice([5000, 10000, 25000])
+
+
+def simulate_bots(state):
+    """Bots play solo games in the background, at most once a minute."""
+    now = time.time()
+    if now - float(state.get("last_bot_tick") or 0) < 60:
+        return
+    state["last_bot_tick"] = now
+    online_bots = [
+        spec["username"] for spec in BOTS
+        if is_online(state["accounts"].get(spec["username"], {}))
+    ]
+    for name in random.sample(online_bots, min(2, len(online_bots))):
+        account = state["accounts"][name]
+        bet = random.choice([50, 100, 250, 500])
+        if random.random() < 0.46:
+            account["balance"] = round(account["balance"] + bet, 2)
+            record_result(state, name, "win")
+        else:
+            account["balance"] = round(max(0, account["balance"] - bet), 2)
+            record_result(state, name, "loss")
 
 
 _STATE_LOCK = threading.RLock()
@@ -1341,6 +1468,148 @@ def settle_blackjack_table(state, table):
     table["updated"] = time.time()
 
 
+def bot_chat(state, table, username, chance=0.35):
+    if random.random() < chance:
+        table.setdefault("chat", []).append({
+            "sender": username,
+            "text": random.choice(BOT_CHAT_LINES),
+            "ts": time.time(),
+        })
+        table["chat"] = table["chat"][-100:]
+
+
+def process_bots(state, table):
+    """Let AI bots act at a table: join, bet, decide, hit/stand, confirm."""
+    for _ in range(30):
+        acted = False
+        phase = table.get("phase")
+        # Invited bots join the table.
+        for name in list(table.get("invited", [])):
+            account = state["accounts"].get(name, {})
+            if account.get("bot") and name not in table["players"] \
+                    and phase in ("lobby", "showdown"):
+                table["players"].append(name)
+                table["invited"].remove(name)
+                account["last_seen"] = time.time()
+                table_log(table, f"🤖 {name} joined the table")
+                bot_chat(state, table, name, chance=0.6)
+                acted = True
+        for name in list(table["players"]):
+            account = state["accounts"].get(name, {})
+            if not account.get("bot"):
+                continue
+            account["last_seen"] = time.time()
+            bet = table.get("bets", {}).get(name)
+            if phase == "betting" and not bet:
+                balance = account.get("balance", 0)
+                if balance < 2:
+                    account["balance"] = 5000
+                    balance = 5000
+                ante = min(
+                    random.choice([10, 25, 50, 100, 250]),
+                    max(1, int(balance // 4)),
+                )
+                pair_plus = (
+                    random.choice([0, 0, 0, 10, 25])
+                    if table["mode"] != "blackjack" else 0
+                )
+                pair_plus = min(pair_plus, max(0, balance - ante))
+                account["balance"] = round(balance - ante - pair_plus, 2)
+                table["bets"][name] = {
+                    "ante": ante, "pair_plus": pair_plus, "play": 0,
+                    "folded": False, "decided": False, "hand": [],
+                    "hand_name": "", "result": "", "pair_plus_result": "",
+                    "payout": 0,
+                }
+                table_log(table, f"🤖 {name} bet {money(ante)}")
+                acted = True
+                maybe_deal(state, table)
+                break
+            if phase == "deciding" and bet and not bet.get("decided"):
+                _score, category, _label = evaluate_poker_hand(bet["hand"])
+                high = max(rank_value(card[0]) for card in bet["hand"])
+                plays = category >= 1 or high >= 13 or random.random() < 0.25
+                if plays and account.get("balance", 0) >= bet["ante"]:
+                    account["balance"] = round(
+                        account["balance"] - bet["ante"], 2
+                    )
+                    bet["play"] = bet["ante"]
+                    table_log(table, f"🤖 {name} plays")
+                else:
+                    bet["folded"] = True
+                    table_log(table, f"🤖 {name} folds")
+                bet["decided"] = True
+                acted = True
+                maybe_showdown(state, table)
+                break
+            if phase == "playing" and bet and not bet.get("decided"):
+                total = hand_value(bet["hand"])
+                deck = table.setdefault("deck", [])
+                if total == 11 and bet.get("actions", 0) == 0 \
+                        and account.get("balance", 0) >= bet["ante"] \
+                        and random.random() < 0.7:
+                    account["balance"] = round(
+                        account["balance"] - bet["ante"], 2
+                    )
+                    bet["play"] = bet["ante"]
+                    if deck:
+                        bet["hand"].append(deck.pop())
+                    bet["decided"] = True
+                    table_log(
+                        table, f"🤖 {name} doubles ({hand_value(bet['hand'])})"
+                    )
+                elif total < 17:
+                    if deck:
+                        bet["hand"].append(deck.pop())
+                    bet["actions"] = bet.get("actions", 0) + 1
+                    if hand_value(bet["hand"]) >= 21:
+                        bet["decided"] = True
+                    table_log(
+                        table, f"🤖 {name} hits ({hand_value(bet['hand'])})"
+                    )
+                else:
+                    bet["decided"] = True
+                    table_log(table, f"🤖 {name} stands on {total}")
+                acted = True
+                maybe_finish_blackjack(state, table)
+                break
+            if phase == "confirm" and table["mode"] == "final" \
+                    and name not in table.get("confirmations", []):
+                # Reuse the human confirm logic by simulating the action.
+                table.setdefault("confirmations", []).append(name)
+                table_log(
+                    table,
+                    f"👑 🤖 {name} CONFIRMED — all in with "
+                    f"{money(account.get('balance', 0))}!",
+                )
+                bot_chat(state, table, name, chance=0.8)
+                if all(
+                    player in table["confirmations"]
+                    for player in table["players"]
+                ):
+                    table["bets"] = {}
+                    for player in table["players"]:
+                        player_account = state["accounts"][player]
+                        stake = round(float(player_account["balance"]), 2)
+                        player_account["balance"] = 0
+                        table["bets"][player] = {
+                            "ante": stake, "pair_plus": 0, "play": 0,
+                            "folded": False, "decided": True, "hand": [],
+                            "hand_name": "", "result": "",
+                            "pair_plus_result": "", "payout": 0,
+                        }
+                    deck = create_deck()
+                    for player in table["players"]:
+                        table["bets"][player]["hand"] = [
+                            deck.pop(), deck.pop(), deck.pop()
+                        ]
+                    settle_poker_table(state, table)
+                acted = True
+                break
+        if not acted:
+            break
+
+
 def new_poker_table(state, host, mode, invited):
     table_id = secrets.token_hex(4)
     while table_id in state["tables"]:
@@ -1446,6 +1715,7 @@ def table_view(state, table, me):
             "seated": username in table["players"],
             "balance": account.get("balance", 0),
             "win_streak": int(account.get("win_streak") or 0),
+            "bot": bool(account.get("bot")),
             "force_win": bool(account.get("force_win"))
             if username == me else False,
             "confirmed": username in table.get("confirmations", []),
@@ -1558,6 +1828,11 @@ BASE = """
  #mp-toggle{background:#b8860b;border-radius:50%;width:48px;height:48px;font-size:19px;padding:0;flex:none}
  .mp-btn{background:#232a31;border-radius:50%;width:38px;height:38px;padding:0;flex:none}
  #mp-info{min-width:150px;flex:1}
+ #mp-art{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none;
+  box-shadow:0 4px 14px rgba(0,0,0,.5);background:#232a31}
+ #mp-art.spinning{animation:artpulse 2s ease-in-out infinite}
+ @keyframes artpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+ .mp-track img{width:34px;height:34px;border-radius:5px;object-fit:cover;flex:none}
  #mp-title{font-weight:800}
  #mp-artist{color:#b9c4bb;font-size:13px}
  #mp-progress-wrap{height:6px;background:#2c353d;border-radius:99px;overflow:hidden;flex:2;min-width:120px}
@@ -1578,6 +1853,9 @@ BASE = """
 </style></head><body>
 <header><a class="brand" href="{{ url_for('index') }}">♠ Royal Blackjack Casino</a>
 <nav>
+<span id="online-counter" title="Players online now"
+ style="background:#123f2e;border-radius:999px;padding:5px 12px;font-weight:700">
+🟢 … online</span>
 {% if session.get('username') %}
  <a href="{{ url_for('index') }}">Dashboard</a>
  <a href="{{ url_for('blackjack') }}">Blackjack</a>
@@ -1611,6 +1889,7 @@ BASE = """
   <button id="mp-prev" class="mp-btn" title="Previous">⏮</button>
   <button id="mp-toggle" title="Play / pause">▶</button>
   <button id="mp-next" class="mp-btn" title="Next">⏭</button>
+  <img id="mp-art" alt="Album art">
   <div id="mp-info"><div id="mp-title">—</div><div id="mp-artist">—</div></div>
   <div class="eq" id="mp-eq"><span></span><span></span><span></span><span></span></div>
   <div id="mp-progress-wrap"><div id="mp-progress"></div></div>
@@ -1621,6 +1900,20 @@ BASE = """
  <audio id="mp-audio" preload="none"></audio>
 </div>
 <script>
+// 🟢 Online player counter
+(function(){
+  const el = document.getElementById('online-counter');
+  async function refresh(){
+    try {
+      const r = await fetch('/online.json');
+      const d = await r.json();
+      el.textContent = '🟢 ' + d.online + ' online (' + d.players_online +
+        ' players · 🤖 ' + d.bots_online + ' bots)';
+    } catch(e) {}
+  }
+  refresh();
+  setInterval(refresh, 30000);
+})();
 // Remember accounts used on this device (usernames only, never passwords)
 // so switching accounts is one tap.
 (function(){
@@ -1648,12 +1941,14 @@ BASE = """
   const progress = document.getElementById('mp-progress');
   const timeLabel = document.getElementById('mp-time');
   const playlist = document.getElementById('mp-playlist');
+  const artImg = document.getElementById('mp-art');
   function fmt(s){ s = Math.floor(s); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
   function renderPlaylist(){
     playlist.innerHTML = TRACKS.map((t, i) =>
       '<div class="mp-track' + (i === index ? ' current' : '') + '" data-i="' + i + '">' +
-      '<span>' + (i === index && playing ? '🔊' : '🎵') + '</span>' +
-      '<span><strong>' + t.title + '</strong> — ' + t.artist + '</span>' +
+      (t.art ? '<img src="' + t.art + '" alt="">' : '<span>🎵</span>') +
+      '<span><strong>' + t.title + '</strong> — ' + t.artist +
+      (t.album ? ' <span style="opacity:.65">(' + t.album + ')</span>' : '') + '</span>' +
       '<span style="margin-left:auto">' + fmt(t.duration) + '</span></div>').join('');
     playlist.querySelectorAll('.mp-track').forEach(el => {
       el.addEventListener('click', () => { load(parseInt(el.dataset.i, 10)); play(); });
@@ -1665,7 +1960,10 @@ BASE = """
     elapsed = 0;
     const t = TRACKS[index];
     title.textContent = t.title;
-    artist.textContent = t.artist + (t.src ? '' : ' · 🔇 no audio yet');
+    artist.textContent = t.artist + (t.album ? ' · ' + t.album : '') +
+      (t.src ? '' : ' · 🔇 no audio yet');
+    if (t.art) { artImg.src = t.art; artImg.style.display = ''; }
+    else { artImg.removeAttribute('src'); artImg.style.display = 'none'; }
     if (t.src) { audio.src = t.src; } else { audio.removeAttribute('src'); }
     progress.style.width = '0%';
     timeLabel.textContent = '0:00 / ' + fmt(t.duration);
@@ -1682,6 +1980,7 @@ BASE = """
     playing = true;
     toggle.textContent = '⏸';
     eq.classList.add('playing');
+    artImg.classList.add('spinning');
     if (TRACKS[index].src) audio.play().catch(() => {});
     clearInterval(timer); timer = setInterval(tick, 1000);
     renderPlaylist();
@@ -1690,6 +1989,7 @@ BASE = """
     playing = false;
     toggle.textContent = '▶';
     eq.classList.remove('playing');
+    artImg.classList.remove('spinning');
     audio.pause();
     clearInterval(timer);
     renderPlaylist();
@@ -1833,6 +2133,26 @@ cash it in for yourself, or give the {{ money(pirate_token_value) }} to a friend
 weekend, <strong>everyone gets a free lootbox spin</strong>! Every blackjack
 and poker win counts.</p>
 {% endif %}</div>
+<div class="card"><h2>🏦 Loan</h2>
+{% if (account.loan_debt or 0) > 0 %}
+<p>You owe <strong>{{ money(account.loan_debt) }}</strong>.</p>
+<form method="post" action="{{ url_for('loan_repay') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Repay amount ($)</label>
+<input name="amount" type="number" step="0.01" min="0.01"
+ value="{{ account.loan_debt }}">
+<button type="submit">Repay loan</button></form>
+{% endif %}
+{% if account.balance <= 0 %}
+<p>You're broke! Take an emergency loan of <strong>{{ money(loan_amount) }}</strong>
+(you'll owe {{ money(loan_amount * (1 + loan_interest)) }} with interest).</p>
+<form method="post" action="{{ url_for('loan_take') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit">🏦 Take {{ money(loan_amount) }} loan</button></form>
+{% elif (account.loan_debt or 0) <= 0 %}
+<p class="muted">Loans unlock only when your balance hits $0.</p>
+{% endif %}
+</div>
 <div class="card"><h2>🎟️ Promo code</h2>
 <form method="post" action="{{ url_for('promo_redeem') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1865,7 +2185,7 @@ and poker win counts.</p>
 <table><tr><th>#</th><th>Player</th><th>Balance</th></tr>
 {% for name, other in leaderboard %}
 <tr><td>{{ loop.index }}</td>
-<td>{% if other.vip %}<span class="vip">👑 {{ name }}</span>{% else %}{{ name }}{% endif %}</td>
+<td>{% if other.bot %}🤖 {% endif %}{% if other.vip %}<span class="vip">👑 {{ name }}</span>{% else %}{{ name }}{% endif %}</td>
 <td>{{ money(other.balance) }}{% if (other.win_streak or 0) >= 2 %}
  🔥{{ other.win_streak }}{% endif %}</td></tr>{% endfor %}</table></div>
 <div class="card"><h2>Change password</h2>
@@ -2028,6 +2348,7 @@ and poker win counts.</p>
   <span>🏴‍☠️ Pirate Tokens<b>{{ other.pirate_tokens or 0 }}</b></span>
   <span>🎁 Free lootboxes<b>{{ other.free_lootboxes or 0 }}</b></span>
   <span>👥 Friends<b>{{ other.friends|length }}</b></span>
+  <span>🏦 Loan debt<b>{{ money(other.loan_debt or 0) }}</b></span>
  </div>
  <form method="post">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -2062,6 +2383,7 @@ and poker win counts.</p>
  <div class="row" style="margin-top:8px">
  <button name="action" value="give_vbucks" class="secondary" type="submit">Give V-Bucks Card (amount)</button>
  <button name="action" value="reset_streak" class="secondary" type="submit">Reset win streak</button>
+ <button name="action" value="clear_loan" class="secondary" type="submit">Clear loan debt</button>
  </div></div>
 
  <div class="action-group"><h4>✉️ Message player</h4>
@@ -2147,6 +2469,22 @@ You add them with their code:</p>
 {% endfor %}</div>
 {% endif %}
 
+<div class="card"><h2>🤖 AI Bots</h2>
+<p class="muted">Bots are always around. Add one as a friend, invite them
+to a table, and they'll play (and chat) with you.</p>
+{% for bot in bots %}
+<div class="row" style="justify-content:space-between;border-bottom:1px solid #eee;padding:8px 0">
+<span>{{ '🟢' if bot.online else '⚪' }} 🤖 {% if bot.vip %}👑 {% endif %}<strong>{{ bot.username }}</strong>
+<span class="muted">code {{ bot.friend_code }}</span></span>
+{% if bot.already_friend %}<span class="muted">Friends ✓</span>
+{% else %}
+<form method="post" action="{{ url_for('friends_add') }}" style="display:inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="code" value="{{ bot.friend_code }}">
+<button type="submit">Add bot</button></form>
+{% endif %}
+</div>
+{% endfor %}</div>
 <div class="card"><h2>Your friends ({{ friends|length }})</h2>
 {% for friend in friends %}
 <div class="row"><span>{{ '🟢' if friend.online else '⚪' }}
@@ -2320,7 +2658,7 @@ function render(t){
   for (const p of t.players) {
     const isMe = p.username === t.me;
     h += `<div class="card" style="box-shadow:none;border:1px solid #ddd">`;
-    h += `<h3>${p.online ? '🟢' : '⚪'} ${p.vip ? '👑 ' : ''}${esc(p.username)}${isMe ? ' (you)' : ''}${p.is_host ? ' · host' : ''}${p.seated ? '' : ' · left'}${p.win_streak >= 2 ? ' 🔥' + p.win_streak : ''}${p.force_win ? ' 👑 FORCE WIN ON' : ''}</h3>`;
+    h += `<h3>${p.online ? '🟢' : '⚪'} ${p.bot ? '🤖 ' : ''}${p.vip ? '👑 ' : ''}${esc(p.username)}${isMe ? ' (you)' : ''}${p.is_host ? ' · host' : ''}${p.seated ? '' : ' · left'}${p.win_streak >= 2 ? ' 🔥' + p.win_streak : ''}${p.force_win ? ' 👑 FORCE WIN ON' : ''}</h3>`;
     if (t.mode === 'final') h += `<p>Balance: <strong>${fmt(p.balance)}</strong>${t.phase==='confirm' ? (p.confirmed ? ' · 👑 CONFIRMED ALL IN' : ' · waiting to confirm…') : ''}</p>`;
     if (p.bet) {
       h += '<div class="hand">';
@@ -2854,6 +3192,8 @@ def index():
             powerups=POWERUPS,
             vip_price=VIP_PRICE,
             leaderboard=leaderboard,
+            loan_amount=LOAN_AMOUNT,
+            loan_interest=LOAN_INTEREST,
             milestone_wins=int(state.get("community_wins") or 0),
             milestone_goal=COMMUNITY_MILESTONE_WINS,
             milestone_claimed=bool(state.get("milestone_claimed")),
@@ -3200,6 +3540,77 @@ def admin_force_win():
     return redirect(url_for("index"))
 
 
+@app.post("/loan/take")
+@login_required
+def loan_take():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        if account["balance"] > 0:
+            flash(
+                "Loans are only for when you have no money — your "
+                f"balance is {money(account['balance'])}.",
+                "error",
+            )
+        else:
+            owed = round(LOAN_AMOUNT * (1 + LOAN_INTEREST), 2)
+            account["balance"] = round(account["balance"] + LOAN_AMOUNT, 2)
+            account["loan_debt"] = round(
+                float(account.get("loan_debt") or 0) + owed, 2
+            )
+            account["loans_taken"] = int(account.get("loans_taken") or 0) + 1
+            flash(
+                f"🏦 Loan approved: +{money(LOAN_AMOUNT)}. "
+                f"You now owe {money(account['loan_debt'])}."
+            )
+    return redirect(url_for("index"))
+
+
+@app.post("/loan/repay")
+@login_required
+def loan_repay():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        debt = float(account.get("loan_debt") or 0)
+        try:
+            amount = round(float(request.form.get("amount") or 0), 2)
+        except ValueError:
+            amount = 0
+        if debt <= 0:
+            flash("You don't owe anything.", "error")
+        elif amount <= 0 or amount > account["balance"]:
+            flash("Enter an amount you can afford.", "error")
+        else:
+            paid = min(amount, debt)
+            account["balance"] = round(account["balance"] - paid, 2)
+            account["loan_debt"] = round(debt - paid, 2)
+            flash(
+                f"Repaid {money(paid)}."
+                + (" Loan fully paid off! 🎉"
+                   if account["loan_debt"] <= 0
+                   else f" Still owe {money(account['loan_debt'])}.")
+            )
+    return redirect(url_for("index"))
+
+
+@app.get("/online.json")
+def online_count():
+    with state_transaction() as state:
+        accounts = state["accounts"].values()
+        online = [a for a in accounts if is_online(a)]
+        return jsonify({
+            "online": len(online),
+            "players_online": sum(1 for a in online if not a.get("bot")),
+            "bots_online": sum(1 for a in online if a.get("bot")),
+            "total": len(state["accounts"]),
+        })
+
+
 @app.get("/vbucks")
 @login_required
 def vbucks():
@@ -3446,8 +3857,20 @@ def friends():
             name for name in account.get("friend_requests", [])
             if name in state["accounts"]
         ]
+        bots = [
+            {
+                "username": name,
+                "vip": bool(other.get("vip")),
+                "online": is_online(other),
+                "friend_code": other.get("friend_code", ""),
+                "already_friend": name in account.get("friends", []),
+            }
+            for name, other in sorted(state["accounts"].items())
+            if other.get("bot")
+        ]
         return render_template(
             "friends.html",
+            bots=bots,
             account=account,
             friends=friend_list,
             requests=requests,
@@ -3493,6 +3916,15 @@ def friends_add():
             flash("That's your own code!", "error")
         elif target_name in account.get("friends", []):
             flash(f"{target_name} is already your friend.")
+        elif state["accounts"][target_name].get("bot"):
+            account.setdefault("friends", []).append(target_name)
+            state["accounts"][target_name].setdefault("friends", []).append(
+                username
+            )
+            flash(
+                f"🤖 {target_name} is now your friend! "
+                "Invite them to a table."
+            )
         elif username in state["accounts"][target_name].get(
             "friend_requests", []
         ):
@@ -3625,19 +4057,18 @@ def poker_table_state(table_id):
     table = state["tables"].get(table_id)
     if table is None:
         abort(404)
-    # Refresh presence at most every 20 seconds to avoid write spam.
-    if time.time() - float(
-        state["accounts"][username].get("last_seen") or 0
-    ) > 20:
-        with state_transaction() as write_state:
-            account = write_state["accounts"].get(username)
-            if account:
-                account["last_seen"] = time.time()
-            table = write_state["tables"].get(table_id)
-            if table is None:
-                abort(404)
-            return jsonify(table_view(write_state, table, username))
-    return jsonify(table_view(state, table, username))
+    # Bots act on poll so invited bots join and play in real time.
+    with state_transaction() as write_state:
+        account = write_state["accounts"].get(username)
+        if account and time.time() - float(
+            account.get("last_seen") or 0
+        ) > 20:
+            account["last_seen"] = time.time()
+        table = write_state["tables"].get(table_id)
+        if table is None:
+            abort(404)
+        process_bots(write_state, table)
+        return jsonify(table_view(write_state, table, username))
 
 
 def _poker_action(state, table, username, account, action):
@@ -3964,6 +4395,8 @@ def poker_table_action(table_id):
             if table is None:
                 raise PokerError("This table no longer exists.")
             result = _poker_action(state, table, username, account, action)
+            if result != "closed":
+                process_bots(state, table)
             view = (
                 {"closed": True}
                 if result == "closed"
@@ -4152,6 +4585,9 @@ def admin():
                         "date": str(date.today()),
                     })
                     flash(f"Message sent to {target_name}.")
+            elif action == "clear_loan":
+                target["loan_debt"] = 0
+                flash(f"Cleared {target_name}'s loan debt.")
             elif action == "toggle_force_win":
                 target["force_win"] = not target.get("force_win")
                 flash(
