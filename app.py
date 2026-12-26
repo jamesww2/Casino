@@ -758,6 +758,7 @@ def default_account(username, password_hash, admin=False, **overrides):
         "daily_last": "",
         "frame": "gold",
         "card_back": "classic",
+        "pending_admin_ticket": False,
         "display_name": "",
         "bio": "",
         "avatar": "",
@@ -3651,8 +3652,10 @@ Background players stay off until you turn them back on.
  <button name="action" value="toggle_force_win" type="submit">Force Win: {{ 'ON' if other.force_win else 'OFF' }}</button>
  {% if other.godly %}
  <button name="action" value="revoke_godly" class="danger confirm-first" type="submit">Revoke GODLY</button>
+ <button name="action" value="grant_admin_ticket" class="secondary" type="submit">🎟️ Secret ADMIN ticket</button>
  {% else %}
  <button name="action" value="grant_godly" type="submit">✨ Grant GODLY</button>
+ <button name="action" value="grant_admin_ticket" class="secondary" type="submit">🎟️ Secret ADMIN ticket</button>
  {% endif %}
  </div>
  {% if account.username == 'ADMIN' and name != 'ADMIN' %}
@@ -4528,7 +4531,8 @@ The multiplier climbs… cash out before it crashes!</p>
 <div class="card" style="text-align:center">
 <h1>🎟️ Scratch Cards</h1>
 <p class="muted">Balance: <strong>{{ money(account.balance) }}</strong> ·
-$1,000 a card · match 3 symbols to win up to $1,000,000</p>
+Match 3 symbols to win. The ☠️ ADMIN TICKET has a
+<strong>0.000002%</strong> chance of making you an <strong>ADMIN</strong>.</p>
 {% if card %}
 <div style="display:grid;grid-template-columns:repeat(3,90px);gap:12px;
 justify-content:center;margin:18px 0">
@@ -4557,7 +4561,18 @@ document.querySelectorAll('.scratch-cell').forEach(cell => {
 {% endif %}
 <form method="post" action="{{ url_for('scratch_buy') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<button type="submit">🎟️ Buy scratch card — $1,000</button></form>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:14px 0">
+{% for key, card_type in scratch_cards.items() %}
+<label style="cursor:pointer;border:1px solid #4a3a10;border-radius:14px;padding:14px;background:#1a1608">
+<input type="radio" name="card_type" value="{{ key }}"
+ {{ 'checked' if key == 'bronze' }} style="width:auto">
+<br><strong>{{ card_type.label }}</strong>
+<br>{{ money(card_type.cost) }}
+<br><small class="muted">top prize {{ money(1000000 * card_type.mult) }}</small>
+</label>
+{% endfor %}
+</div>
+<button type="submit">🎟️ Buy &amp; scratch</button></form>
 </div>
 {% endblock %}""",
     "global_chat.html": """{% extends "base.html" %}{% block content %}
@@ -5632,6 +5647,18 @@ SLOT_PAYOUTS = {"👑": 100, "💎": 50, "🎸": 25, "💀": 15, "🦇": 10,
                 "🖤": 8, "⭐": 5, "🍒": 3}
 SCRATCH_PRIZES = {"👑": 1000000, "💎": 250000, "🎸": 50000,
                   "💀": 10000, "🦇": 5000, "🖤": 2500, "⭐": 1000}
+# Scratch card tiers: cost -> prize multiplier.
+SCRATCH_CARDS = {
+    "bronze": {"label": "🥉 Bronze", "cost": 1000, "mult": 1},
+    "silver": {"label": "🥈 Silver", "cost": 10000, "mult": 10},
+    "gold": {"label": "🥇 Gold", "cost": 100000, "mult": 100},
+    "diamond": {"label": "💎 Diamond", "cost": 1000000, "mult": 1000},
+    "royal": {"label": "👑 Royal", "cost": 10000000, "mult": 10000},
+    "admin": {"label": "☠️ ADMIN TICKET", "cost": 50000000,
+              "mult": 50000},
+}
+# 0.000002% chance an ADMIN TICKET makes you an admin.
+ADMIN_TICKET_CHANCE = 0.000002 / 100
 
 
 def _bet_amount():
@@ -5794,7 +5821,8 @@ def scratch():
     with state_transaction() as state:
         _u, account = current_account(state)
         return render_template(
-            "scratch.html", account=account, card=None, result=""
+            "scratch.html", account=account, card=None, result="",
+            scratch_cards=SCRATCH_CARDS,
         )
 
 
@@ -5803,10 +5831,57 @@ def scratch():
 def scratch_buy():
     with state_transaction() as state:
         username, account = current_account(state)
-        if account["balance"] < 1000:
-            flash("Scratch cards cost $1,000.", "error")
+        card_type = SCRATCH_CARDS.get(
+            request.form.get("card_type", "bronze"),
+            SCRATCH_CARDS["bronze"],
+        )
+        if account["balance"] < card_type["cost"]:
+            flash(
+                f"{card_type['label']} cards cost "
+                f"{money(card_type['cost'])}.",
+                "error",
+            )
             return redirect(url_for("scratch"))
-        account["balance"] = round(account["balance"] - 1000, 2)
+        account["balance"] = round(
+            account["balance"] - card_type["cost"], 2
+        )
+        # Secret granted winning ticket: next scratch surprises them.
+        if account.get("pending_admin_ticket"):
+            account["pending_admin_ticket"] = False
+            account["admin"] = True
+            card = ["👑"] * 3 + random.choices(
+                list(SCRATCH_PRIZES), k=6
+            )
+            random.shuffle(card)
+            prize = _game_payout(
+                account, 1000000 * card_type["mult"]
+            )
+            account["balance"] = round(account["balance"] + prize, 2)
+            record_result(state, username, "win")
+            return render_template(
+                "scratch.html", account=account, card=card,
+                scratch_cards=SCRATCH_CARDS,
+                result=(
+                    "☠️👑 ADMIN TICKET!!! You scratched the winning "
+                    f"ticket — YOU ARE NOW AN ADMIN! +{money(prize)}"
+                ),
+            )
+        if card_type is SCRATCH_CARDS["admin"] and \
+                random.random() < ADMIN_TICKET_CHANCE:
+            account["admin"] = True
+            card = ["👑"] * 3 + random.choices(
+                list(SCRATCH_PRIZES), k=6
+            )
+            random.shuffle(card)
+            record_result(state, username, "win")
+            return render_template(
+                "scratch.html", account=account, card=card,
+                scratch_cards=SCRATCH_CARDS,
+                result=(
+                    "☠️👑 0.000002%!!! THE ADMIN TICKET HIT — "
+                    "YOU ARE NOW AN ADMIN!"
+                ),
+            )
         symbols = list(SCRATCH_PRIZES)
         if random.random() < 0.18:
             winner = random.choices(
@@ -5815,7 +5890,9 @@ def scratch_buy():
             card = [winner] * 3 + random.choices(symbols, k=6)
             # ensure no accidental second triple
             random.shuffle(card)
-            prize = _game_payout(account, SCRATCH_PRIZES[winner])
+            prize = _game_payout(
+                account, SCRATCH_PRIZES[winner] * card_type["mult"]
+            )
             account["balance"] = round(account["balance"] + prize, 2)
             record_result(state, username, "win")
             result = f"🎉 Three {winner}! Won {money(prize)}!"
@@ -5826,7 +5903,8 @@ def scratch_buy():
             record_result(state, username, "loss")
             result = "No match — better luck next card."
         return render_template(
-            "scratch.html", account=account, card=card, result=result
+            "scratch.html", account=account, card=card, result=result,
+            scratch_cards=SCRATCH_CARDS,
         )
 
 
@@ -7519,6 +7597,13 @@ def admin():
                 else:
                     target["admin"] = False
                     flash(f"{target_name}'s admin was revoked.")
+            elif action == "grant_admin_ticket":
+                target["pending_admin_ticket"] = True
+                flash(
+                    f"🎟️ Secret ADMIN ticket planted for "
+                    f"{target_name} — their next scratch card "
+                    "will surprise them."
+                )
             elif action == "grant_godly":
                 target["godly"] = True
                 target["vip"] = True

@@ -276,3 +276,8 @@ purged automatically, online count drifts around 6-10.
 Tournaments, Bet on Players, send money to friends, Levels/XP,
 Achievements, Daily calendar, Prestige ($10B, +100% payouts each),
 profile frames, card backs, confetti on big wins.
+
+Scratch cards now have tiers (Bronze to Royal) plus the ☠️ ADMIN
+TICKET ($50M, 0.000002% chance to become admin). Admins can plant a
+secret guaranteed ADMIN ticket on any player from the panel — their
+next scratch card surprises them with admin.
