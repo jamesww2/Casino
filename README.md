@@ -195,3 +195,7 @@ blackjack) is automatically refunded their bets.
 The UI was cleaned up: sticky grouped nav (main links + More menu), a
 dashboard hero card with balance/stat chips and game tiles, two-column
 dashboard cards, and a consistent design system across every page.
+
+**Granting admin**: the main ADMIN account can Grant/Revoke Admin on any
+player card in the Admin Panel. Granted admin persists across logins and
+restarts until revoked; only the main ADMIN can grant or revoke it.

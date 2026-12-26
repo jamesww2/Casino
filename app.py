@@ -680,7 +680,8 @@ def normalize_state(state):
         for key, value in base.items():
             account.setdefault(key, value)
         account["username"] = username
-        account["admin"] = username == "ADMIN"
+        # Granted admin STAYS granted. Main ADMIN is always admin.
+        account["admin"] = bool(account.get("admin")) or username == "ADMIN"
         if not isinstance(account.get("inventory"), dict):
             account["inventory"] = {}
         if not isinstance(account.get("shop_purchases"), dict):
@@ -2696,7 +2697,17 @@ and poker win counts.</p>
  <button name="action" value="grant_vip" type="submit">Grant VIP</button>
  <button name="action" value="revoke_vip" class="secondary" type="submit">Revoke VIP</button>
  <button name="action" value="toggle_force_win" type="submit">Force Win: {{ 'ON' if other.force_win else 'OFF' }}</button>
- </div></div>
+ </div>
+ {% if account.username == 'ADMIN' and name != 'ADMIN' %}
+ <div class="row" style="margin-top:8px">
+ {% if other.admin %}
+ <button name="action" value="revoke_admin" class="danger confirm-first" type="submit">Revoke Admin</button>
+ {% else %}
+ <button name="action" value="grant_admin" type="submit">🛠️ Grant Admin</button>
+ {% endif %}
+ </div>
+ {% endif %}
+ </div>
 
  <div class="action-group"><h4>🎁 Rewards</h4>
  <div class="row">
@@ -3562,7 +3573,7 @@ def login():
                         flash(reward)
                     account["last_login"] = str(date.today())
                     session["username"] = username
-                    session["is_admin"] = username == "ADMIN"
+                    session["is_admin"] = bool(account.get("admin"))
                     flash(f"Welcome, {username}!")
                     return redirect(url_for("index"))
     return render_template("login.html")
@@ -5129,6 +5140,26 @@ def admin():
             elif action == "clear_loan":
                 target["loan_debt"] = 0
                 flash(f"Cleared {target_name}'s loan debt.")
+            elif action in ("grant_admin", "revoke_admin"):
+                if username != "ADMIN":
+                    flash(
+                        "Only the main ADMIN account can grant or "
+                        "revoke admin.",
+                        "error",
+                    )
+                elif target_name == "ADMIN":
+                    flash("The main ADMIN account always stays admin.",
+                          "error")
+                elif action == "grant_admin":
+                    target["admin"] = True
+                    flash(
+                        f"🛠️ {target_name} is now an admin — it stays "
+                        "until you revoke it. They may need to log in "
+                        "again to see the Admin Panel."
+                    )
+                else:
+                    target["admin"] = False
+                    flash(f"{target_name}'s admin was revoked.")
             elif action == "toggle_force_win":
                 target["force_win"] = not target.get("force_win")
                 flash(
