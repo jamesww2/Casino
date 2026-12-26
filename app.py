@@ -388,10 +388,31 @@ COMMUNITY_MILESTONE_WINS = 100
 COMMUNITY_MILESTONE_REWARD = "a free lootbox spin for everyone"
 
 LOOTBOX_PRIZES = [
-    {"label": "1,000 V-Bucks Card", "type": "vbucks", "amount": 1000, "weight": 40},
-    {"label": "5,000 V-Bucks Card", "type": "vbucks", "amount": 5000, "weight": 25},
-    {"label": "13,000 V-Bucks Card", "type": "vbucks", "amount": 13000, "weight": 10},
-    {"label": "Random power-up", "type": "powerup", "amount": 1, "weight": 25},
+    {"label": "1,000 V-Bucks Card", "type": "vbucks", "amount": 1000, "weight": 3},
+    {"label": "5,000 V-Bucks Card", "type": "vbucks", "amount": 5000, "weight": 1.5},
+    {"label": "13,000 V-Bucks Card", "type": "vbucks", "amount": 13000, "weight": 0.5},
+    {"label": "Random power-up", "type": "powerup", "amount": 1, "weight": 95},
+]
+
+# =====================================================
+# 🎸 MUSIC PLAYER — EDIT THE PLAYLIST!
+# =====================================================
+# Add/remove songs here. "src" is an audio file URL — leave it empty
+# for silent mode (player still works, just no sound yet). When you
+# have an mp3 link, paste it in "src" and that song will play.
+MUSIC_TRACKS = [
+    {"artist": "Tool", "title": "Schism", "duration": 407, "src": ""},
+    {"artist": "Tool", "title": "Forty Six & 2", "duration": 363, "src": ""},
+    {"artist": "Tool", "title": "Lateralus", "duration": 576, "src": ""},
+    {"artist": "Tool", "title": "Sober", "duration": 305, "src": ""},
+    {"artist": "Metallica", "title": "Master of Puppets", "duration": 515, "src": ""},
+    {"artist": "Metallica", "title": "One", "duration": 447, "src": ""},
+    {"artist": "Metallica", "title": "Enter Sandman", "duration": 331, "src": ""},
+    {"artist": "Metallica", "title": "Fade to Black", "duration": 417, "src": ""},
+    {"artist": "Black Sabbath", "title": "War Pigs", "duration": 475, "src": ""},
+    {"artist": "Led Zeppelin", "title": "Kashmir", "duration": 509, "src": ""},
+    {"artist": "Pink Floyd", "title": "Comfortably Numb", "duration": 383, "src": ""},
+    {"artist": "AC/DC", "title": "Back in Black", "duration": 255, "src": ""},
 ]
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{3,24}$")
@@ -1530,6 +1551,30 @@ BASE = """
  table{width:100%;border-collapse:collapse} th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
  .vip{color:#c1121f;font-weight:800}.muted{color:#5b6b62}.big{font-size:28px;font-weight:800}
  label{font-weight:600} .check{width:auto;margin-right:8px}
+ body{padding-bottom:118px}
+ #music-player{position:fixed;left:0;right:0;bottom:0;background:#101418;color:#f5f0dc;
+  border-top:2px solid #b8860b;padding:10px 16px;z-index:40;box-shadow:0 -8px 30px rgba(0,0,0,.45)}
+ #music-player .mp-row{display:flex;gap:14px;align-items:center;max-width:980px;margin:0 auto;flex-wrap:wrap}
+ #mp-toggle{background:#b8860b;border-radius:50%;width:48px;height:48px;font-size:19px;padding:0;flex:none}
+ .mp-btn{background:#232a31;border-radius:50%;width:38px;height:38px;padding:0;flex:none}
+ #mp-info{min-width:150px;flex:1}
+ #mp-title{font-weight:800}
+ #mp-artist{color:#b9c4bb;font-size:13px}
+ #mp-progress-wrap{height:6px;background:#2c353d;border-radius:99px;overflow:hidden;flex:2;min-width:120px}
+ #mp-progress{height:100%;width:0;background:#ffd76a}
+ .eq{display:flex;gap:3px;align-items:flex-end;height:22px}
+ .eq span{width:5px;background:#ffd76a;height:5px;border-radius:2px}
+ .eq.playing span{animation:eqbounce .7s ease-in-out infinite alternate}
+ .eq.playing span:nth-child(2){animation-delay:.15s}.eq.playing span:nth-child(3){animation-delay:.3s}
+ .eq.playing span:nth-child(4){animation-delay:.45s}
+ @keyframes eqbounce{from{height:5px}to{height:22px}}
+ #mp-playlist{display:none;max-width:980px;margin:10px auto 2px;max-height:220px;overflow:auto}
+ #mp-playlist.open{display:block}
+ .mp-track{display:flex;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}
+ .mp-track:hover{background:#1c232b}.mp-track.current{background:#2a2110;color:#ffd76a}
+ .saved-account{display:flex;gap:8px;align-items:center;background:#eef4ef;border-radius:10px;
+  padding:10px 12px;margin:8px 0;cursor:pointer;font-weight:700}
+ .saved-account:hover{background:#dcebe0}
 </style></head><body>
 <header><a class="brand" href="{{ url_for('index') }}">♠ Royal Blackjack Casino</a>
 <nav>
@@ -1543,6 +1588,10 @@ BASE = """
  <a href="{{ url_for('shop') }}">Shop</a>
  <a href="{{ url_for('messages') }}">Messages</a>
  {% if session.get('is_admin') %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}
+ <form method="post" action="{{ url_for('switch_account') }}" style="display:inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="secondary" type="submit">⇄ Switch account</button>
+ </form>
  <form method="post" action="{{ url_for('logout') }}" style="display:inline">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <button class="secondary" type="submit">Logout ({{ session['username'] }})</button>
@@ -1556,7 +1605,104 @@ BASE = """
  <div class="flash {{ 'error' if category == 'error' else '' }}">{{ message }}</div>
 {% endfor %}
 {% block content %}{% endblock %}
-</main></body></html>
+</main>
+<div id="music-player">
+ <div class="mp-row">
+  <button id="mp-prev" class="mp-btn" title="Previous">⏮</button>
+  <button id="mp-toggle" title="Play / pause">▶</button>
+  <button id="mp-next" class="mp-btn" title="Next">⏭</button>
+  <div id="mp-info"><div id="mp-title">—</div><div id="mp-artist">—</div></div>
+  <div class="eq" id="mp-eq"><span></span><span></span><span></span><span></span></div>
+  <div id="mp-progress-wrap"><div id="mp-progress"></div></div>
+  <span id="mp-time" style="font-size:13px">0:00</span>
+  <button id="mp-list-btn" class="secondary" style="padding:8px 12px">🎸 Playlist</button>
+ </div>
+ <div id="mp-playlist"></div>
+ <audio id="mp-audio" preload="none"></audio>
+</div>
+<script>
+// Remember accounts used on this device (usernames only, never passwords)
+// so switching accounts is one tap.
+(function(){
+  const current = {{ session.get('username')|tojson }};
+  if (current) {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem('casino_accounts') || '[]'); } catch(e) {}
+    saved = [current].concat(saved.filter(name => name !== current)).slice(0, 6);
+    localStorage.setItem('casino_accounts', JSON.stringify(saved));
+  }
+})();
+// 🎸 Music player (silent until a track gets an audio src in MUSIC_TRACKS)
+(function(){
+  const TRACKS = {{ music_tracks|tojson }};
+  if (!TRACKS.length) return;
+  let index = Math.min(
+    parseInt(localStorage.getItem('casino_track') || '0', 10) || 0,
+    TRACKS.length - 1);
+  let playing = false, elapsed = 0, timer = null;
+  const audio = document.getElementById('mp-audio');
+  const title = document.getElementById('mp-title');
+  const artist = document.getElementById('mp-artist');
+  const toggle = document.getElementById('mp-toggle');
+  const eq = document.getElementById('mp-eq');
+  const progress = document.getElementById('mp-progress');
+  const timeLabel = document.getElementById('mp-time');
+  const playlist = document.getElementById('mp-playlist');
+  function fmt(s){ s = Math.floor(s); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+  function renderPlaylist(){
+    playlist.innerHTML = TRACKS.map((t, i) =>
+      '<div class="mp-track' + (i === index ? ' current' : '') + '" data-i="' + i + '">' +
+      '<span>' + (i === index && playing ? '🔊' : '🎵') + '</span>' +
+      '<span><strong>' + t.title + '</strong> — ' + t.artist + '</span>' +
+      '<span style="margin-left:auto">' + fmt(t.duration) + '</span></div>').join('');
+    playlist.querySelectorAll('.mp-track').forEach(el => {
+      el.addEventListener('click', () => { load(parseInt(el.dataset.i, 10)); play(); });
+    });
+  }
+  function load(i){
+    index = (i + TRACKS.length) % TRACKS.length;
+    localStorage.setItem('casino_track', String(index));
+    elapsed = 0;
+    const t = TRACKS[index];
+    title.textContent = t.title;
+    artist.textContent = t.artist + (t.src ? '' : ' · 🔇 no audio yet');
+    if (t.src) { audio.src = t.src; } else { audio.removeAttribute('src'); }
+    progress.style.width = '0%';
+    timeLabel.textContent = '0:00 / ' + fmt(t.duration);
+    renderPlaylist();
+  }
+  function tick(){
+    elapsed += 1;
+    const t = TRACKS[index];
+    if (elapsed >= t.duration) { load(index + 1); if (playing) play(); return; }
+    progress.style.width = (100 * elapsed / t.duration) + '%';
+    timeLabel.textContent = fmt(elapsed) + ' / ' + fmt(t.duration);
+  }
+  function play(){
+    playing = true;
+    toggle.textContent = '⏸';
+    eq.classList.add('playing');
+    if (TRACKS[index].src) audio.play().catch(() => {});
+    clearInterval(timer); timer = setInterval(tick, 1000);
+    renderPlaylist();
+  }
+  function pause(){
+    playing = false;
+    toggle.textContent = '▶';
+    eq.classList.remove('playing');
+    audio.pause();
+    clearInterval(timer);
+    renderPlaylist();
+  }
+  toggle.addEventListener('click', () => playing ? pause() : play());
+  document.getElementById('mp-next').addEventListener('click', () => { load(index + 1); if (playing) play(); });
+  document.getElementById('mp-prev').addEventListener('click', () => { load(index - 1); if (playing) play(); });
+  document.getElementById('mp-list-btn').addEventListener('click', () => playlist.classList.toggle('open'));
+  audio.addEventListener('ended', () => { load(index + 1); play(); });
+  load(index);
+})();
+</script>
+</body></html>
 """
 
 CARD_MACRO = """
@@ -1572,11 +1718,40 @@ TEMPLATES = {
     "base.html": BASE,
     "login.html": """{% extends "base.html" %}{% block content %}
 <div class="card"><h1>Login</h1>
+<div id="saved-accounts"></div>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label>Username</label><input name="username" required autocomplete="username">
+<label>Username</label><input id="login-username" name="username" required autocomplete="username">
 <label>Password</label><input name="password" type="password" required autocomplete="current-password">
 <button type="submit">Login</button></form>
-<p>No account? <a href="{{ url_for('register') }}">Create one</a> — starting balance $1,000.</p></div>
+<p>No account? <a href="{{ url_for('register') }}">Create one</a> — starting balance $1,000.</p>
+<script>
+(function(){
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem('casino_accounts') || '[]'); } catch(e) {}
+  if (!saved.length) return;
+  const box = document.getElementById('saved-accounts');
+  const input = document.getElementById('login-username');
+  box.innerHTML = '<p class="muted"><strong>Accounts on this device</strong> — tap one, then enter its password:</p>';
+  saved.forEach(name => {
+    const row = document.createElement('div');
+    row.className = 'saved-account';
+    row.innerHTML = '<span>👤 ' + name + '</span>' +
+      '<span style="margin-left:auto" title="Forget this account">✕</span>';
+    row.addEventListener('click', e => {
+      if (e.target.textContent === '✕') {
+        const next = saved.filter(n => n !== name);
+        localStorage.setItem('casino_accounts', JSON.stringify(next));
+        row.remove();
+        return;
+      }
+      input.value = name;
+      document.querySelector('input[name=password]').focus();
+    });
+    box.appendChild(row);
+  });
+  input.value = saved[0];
+})();
+</script></div>
 {% endblock %}""",
     "register.html": """{% extends "base.html" %}{% block content %}
 <div class="card"><h1>Create account</h1>
@@ -2511,6 +2686,11 @@ closeBtn.addEventListener('click', () => location.reload());
 }
 
 app.jinja_loader = DictLoader(TEMPLATES)
+
+
+@app.context_processor
+def inject_music():
+    return {"music_tracks": MUSIC_TRACKS}
 app.jinja_env.globals.update(money=money, hand_value=hand_value)
 
 
@@ -2639,6 +2819,13 @@ def login():
                     flash(f"Welcome, {username}!")
                     return redirect(url_for("index"))
     return render_template("login.html")
+
+
+@app.post("/switch-account")
+def switch_account():
+    session.clear()
+    flash("Pick an account to log in as.")
+    return redirect(url_for("login"))
 
 
 @app.post("/logout")

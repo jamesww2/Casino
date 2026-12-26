@@ -142,3 +142,16 @@ in-game currency. Cards collect on the 💠 V-Bucks Cards page (`/vbucks`);
 tapping Open plays a card-flip + confetti opening animation and moves the
 card to the opened collection. Any old V-Bucks balance was converted into
 cards automatically.
+
+**Account switching**: the site remembers usernames used on a device
+(usernames only, never passwords). Use **⇄ Switch account** in the nav, then
+tap a saved account on the login page and enter its password.
+
+Lootbox V-Bucks Card chances are now rare: 1,000 = 3%, 5,000 = 1.5%,
+13,000 = 0.5%, random power-up = 95%.
+
+**🎸 Music player**: fixed player bar on every page with play/pause,
+next/previous, progress, equalizer animation, and a playlist (Tool,
+Metallica, Black Sabbath, Led Zeppelin, Pink Floyd, AC/DC). Silent for
+now — add an audio URL to a track's `"src"` in the editable
+`MUSIC_TRACKS` section of `app.py` to make it play.
