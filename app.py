@@ -404,6 +404,8 @@ LOOTBOX_PRIZES = [
 WIN_PROFIT_MULTIPLIER = 2
 BLACKJACK_PROFIT_MULTIPLIER = 3
 POT_HOUSE_BONUS = 0.5  # pot winner gets pot + 50% house bonus
+GODLY_PRICE = 1000000000  # $1 billion
+GODLY_PAYOUT_MULTIPLIER = 50000  # 50,000x payouts
 
 # =====================================================
 # 🎡 JACKPOT WHEEL — EDIT THESE!
@@ -741,6 +743,7 @@ def default_account(username, password_hash, admin=False, **overrides):
         "friends": [],
         "friend_requests": [],
         "last_seen": 0,
+        "godly": False,
         "display_name": "",
         "bio": "",
         "avatar": "",
@@ -1489,14 +1492,18 @@ def settle_game(state, username):
             notes.append("👑 FORCE WIN activated!")
         if forced or dealer_total > 21 or player_total > dealer_total:
             multiplier = 1
-            if account.get("vip"):
+            if account.get("godly"):
+                multiplier = GODLY_PAYOUT_MULTIPLIER / WIN_PROFIT_MULTIPLIER
+            elif account.get("vip"):
                 multiplier *= 2
-            if game["flags"].get("double_profit"):
-                multiplier *= 2
-            if game["flags"].get("royal_double"):
-                multiplier *= 3
-            if account.get("vip") and date.today().weekday() == VIP_EVENT_WEEKDAY:
-                multiplier *= VIP_EVENT_MULTIPLIER
+            if not account.get("godly"):
+                if game["flags"].get("double_profit"):
+                    multiplier *= 2
+                if game["flags"].get("royal_double"):
+                    multiplier *= 3
+                if account.get("vip") and \
+                        date.today().weekday() == VIP_EVENT_WEEKDAY:
+                    multiplier *= VIP_EVENT_MULTIPLIER
             is_blackjack = len(game["player"]) == 2 and player_total == 21
             streak = record_result(state, username, "win")
             if streak >= 2:
@@ -1772,6 +1779,8 @@ def settle_poker_table(state, table):
         bet["payout"] = 0
         if account and bet.get("pair_plus", 0) > 0:
             odds = PAIR_PLUS_ODDS.get(category, 0)
+            if account.get("godly") and odds:
+                odds = GODLY_PAYOUT_MULTIPLIER
             if odds:
                 credit = round(bet["pair_plus"] * (1 + odds), 2)
                 account["balance"] = round(account["balance"] + credit, 2)
@@ -1801,19 +1810,23 @@ def settle_poker_table(state, table):
                 credit += bonus
                 notes.append(f"Ante bonus {money(bonus)} ({bonus_odds}:1)")
             wagered = bet["ante"] + bet.get("play", 0)
+            win_mult = (
+                GODLY_PAYOUT_MULTIPLIER
+                if account.get("godly") else WIN_PROFIT_MULTIPLIER
+            )
             if force_win_on(state, username) and score <= dealer_score \
                     and qualifies:
-                credit += wagered * (1 + WIN_PROFIT_MULTIPLIER)
+                credit += wagered * (1 + win_mult)
                 notes.append("👑 FORCE WIN — beat the dealer!")
             elif not qualifies:
-                credit += bet["ante"] * (1 + WIN_PROFIT_MULTIPLIER) \
+                credit += bet["ante"] * (1 + win_mult) \
                     + bet.get("play", 0)
                 notes.append(
                     "Dealer didn't qualify — ante pays "
-                    f"{WIN_PROFIT_MULTIPLIER}x, play pushes"
+                    f"{win_mult}x, play pushes"
                 )
             elif score > dealer_score:
-                credit += wagered * (1 + WIN_PROFIT_MULTIPLIER)
+                credit += wagered * (1 + win_mult)
                 notes.append("Beat the dealer!")
             elif score == dealer_score:
                 credit += bet["ante"] + bet.get("play", 0)
@@ -1944,7 +1957,9 @@ def settle_blackjack_table(state, table):
         bet["hand_name"] = f"Total: {total}"
         bet["payout"] = 0
         multiplier = 1
-        if account.get("vip"):
+        if account.get("godly"):
+            multiplier = GODLY_PAYOUT_MULTIPLIER / WIN_PROFIT_MULTIPLIER
+        elif account.get("vip"):
             multiplier *= 2
             if date.today().weekday() == VIP_EVENT_WEEKDAY:
                 multiplier *= VIP_EVENT_MULTIPLIER
@@ -2976,7 +2991,7 @@ TEMPLATES = {
  {% if account.bio %}<p style="color:#e8dcc0">{{ account.bio }}</p>{% endif %}
  <div class="balance" id="live-balance">{{ money(account.balance) }}</div>
  <div class="stat-chips">
-  <span class="chip">{{ '👑 VIP' if account.vip else 'Regular member' }}{% if account.admin %} · Admin{% endif %}</span>
+  <span class="chip">{{ '✨ GODLY' if account.godly else ('👑 VIP' if account.vip else 'Regular member') }}{% if account.admin %} · Admin{% endif %}</span>
   <span class="chip">🔥 {{ account.win_streak or 0 }} win streak (best {{ account.best_win_streak or 0 }})</span>
   <span class="chip">💠 {{ account.vbuck_cards|selectattr('opened','equalto',false)|list|length }} V-Bucks Cards · <a href="{{ url_for('vbucks') }}">open</a></span>
   {% if (account.free_lootboxes or 0) > 0 %}<span class="chip">🎁 {{ account.free_lootboxes }} free lootbox spin{{ 's' if account.free_lootboxes != 1 }}</span>{% endif %}
@@ -2994,6 +3009,20 @@ TEMPLATES = {
  </div>
 </div>
 <div class="dash-grid">
+<div class="card" style="border:2px solid #ffd76a">
+<h2>✨ GODLY Rank — {{ money(godly_price) }}</h2>
+{% if account.godly %}
+<p class="big">✨ You are GODLY</p>
+<p>Every win pays <strong>50,000x</strong>. Yes, really.</p>
+{% else %}
+<p>The rank above VIP. Costs <strong>{{ money(godly_price) }}</strong> and
+every win pays <strong>50,000x your bet</strong> — blackjack, poker,
+all of it.</p>
+<form method="post" action="{{ url_for('buy_godly') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit">✨ Become GODLY for {{ money(godly_price) }}</button>
+</form>
+{% endif %}</div>
 <div class="card"><h2>💰 Community Money Pool</h2>
 <p class="big" id="live-pool">{{ money(community_pool) }}</p>
 {% if community_pool > 0 %}
@@ -3346,6 +3375,11 @@ Best run while the server is OFF.</span>
  <button name="action" value="grant_vip" type="submit">Grant VIP</button>
  <button name="action" value="revoke_vip" class="secondary" type="submit">Revoke VIP</button>
  <button name="action" value="toggle_force_win" type="submit">Force Win: {{ 'ON' if other.force_win else 'OFF' }}</button>
+ {% if other.godly %}
+ <button name="action" value="revoke_godly" class="danger confirm-first" type="submit">Revoke GODLY</button>
+ {% else %}
+ <button name="action" value="grant_godly" type="submit">✨ Grant GODLY</button>
+ {% endif %}
  </div>
  {% if account.username == 'ADMIN' and name != 'ADMIN' %}
  <div class="row" style="margin-top:8px">
@@ -4113,7 +4147,7 @@ Reset password only</button>
   {% if profile.bio %}<p>{{ profile.bio }}</p>{% endif %}
   <div class="stat-chips">
    <span class="chip">💰 {{ money(profile.balance) }}</span>
-   <span class="chip">{{ '👑 VIP' if profile.vip else 'Regular' }}</span>
+   <span class="chip">{{ '✨ GODLY · 50,000x payouts' if profile.godly else ('👑 VIP' if profile.vip else 'Regular') }}</span>
    <span class="chip">🔥 {{ profile.win_streak or 0 }} win streak
     (best {{ profile.best_win_streak or 0 }})</span>
    {% if profile.favorite %}<span class="chip">🎸 {{ profile.favorite }}</span>{% endif %}
@@ -4533,6 +4567,7 @@ def index():
                 name for name in account.get("friends", [])
                 if name in state["accounts"]
             ],
+            godly_price=GODLY_PRICE,
             community_pool=float(state.get("community_pool") or 0),
             community_max=COMMUNITY_POOL_MAX_PER_PERSON,
             community_claimed=float(
@@ -5033,6 +5068,34 @@ def live_stats():
                 for name, other in leaderboard
             ],
         })
+
+
+@app.post("/buy-godly")
+@login_required
+def buy_godly():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        if account.get("godly"):
+            flash("You are already ✨ GODLY.")
+        elif account["balance"] < GODLY_PRICE:
+            flash(
+                f"GODLY costs {money(GODLY_PRICE)} — you have "
+                f"{money(account['balance'])}.",
+                "error",
+            )
+        else:
+            account["balance"] = round(
+                account["balance"] - GODLY_PRICE, 2
+            )
+            account["godly"] = True
+            account["vip"] = True
+            flash(
+                "✨ YOU ARE NOW GODLY ✨ Every win pays 50,000x!"
+            )
+    return redirect(url_for("index"))
 
 
 @app.get("/profile")
@@ -6387,6 +6450,13 @@ def admin():
                 else:
                     target["admin"] = False
                     flash(f"{target_name}'s admin was revoked.")
+            elif action == "grant_godly":
+                target["godly"] = True
+                target["vip"] = True
+                flash(f"✨ {target_name} is now GODLY (50,000x payouts).")
+            elif action == "revoke_godly":
+                target["godly"] = False
+                flash(f"GODLY revoked for {target_name}.")
             elif action == "toggle_force_win":
                 target["force_win"] = not target.get("force_win")
                 flash(

@@ -260,3 +260,6 @@ up to $25,000. Editable in the PAYOUTS section near the top of app.py.
 
 Fixed iPhone form buttons losing their action value in no-reload
 navigation (the "Invalid admin action" bug on panel resets).
+
+**✨ GODLY rank**: costs $1,000,000,000, every win pays 50,000x
+(blackjack, poker, Pair Plus). Admins can grant/revoke it in the panel.
