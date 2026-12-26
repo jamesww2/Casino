@@ -1243,17 +1243,47 @@ def table_pot(table):
 
 def refund_unsettled(state, table):
     """Return all escrowed bets (table closing / player cleanup)."""
+    total = 0
     if table.get("phase") in ("betting", "deciding", "playing"):
         for username, bet in table.get("bets", {}).items():
             account = state["accounts"].get(username)
             if account:
-                account["balance"] = round(
-                    account["balance"]
-                    + bet.get("ante", 0)
+                amount = (
+                    bet.get("ante", 0)
                     + bet.get("pair_plus", 0)
-                    + bet.get("play", 0),
-                    2,
+                    + bet.get("play", 0)
                 )
+                account["balance"] = round(account["balance"] + amount, 2)
+                total += amount
+    return total
+
+
+def shutdown_refunds(state):
+    """Server going down: refund everyone mid-game, right now."""
+    refunded_players = 0
+    refunded_total = 0
+    for table in list(state.get("tables", {}).values()):
+        if table.get("phase") in ("betting", "deciding", "playing",
+                                   "confirm"):
+            refunded_total += refund_unsettled(state, table)
+            refunded_players += len(table.get("bets", {}))
+            table["bets"] = {}
+            table["confirmations"] = []
+            table["phase"] = "lobby"
+            table_log(
+                table,
+                "🛠️ Server shutting down — all bets refunded.",
+            )
+    for username, game in list(state.get("games", {}).items()):
+        account = state["accounts"].get(username)
+        if account and game and game.get("phase") == "player":
+            bet = float(game.get("bet") or 0)
+            if bet > 0:
+                account["balance"] = round(account["balance"] + bet, 2)
+                refunded_total += bet
+                refunded_players += 1
+            state["games"].pop(username, None)
+    return refunded_players, refunded_total
 
 
 def deal_poker_round(state, table):
@@ -2049,6 +2079,20 @@ BASE = """
 </div>
 <button id="mp-show" title="Show music player">🎸</button>
 <script>
+// 🛠️ Real-time server shutdown: if the server goes down while you're
+// playing, you get moved to the down screen within a few seconds.
+(function(){
+  const loggedIn = {{ (session.get('username') is not none)|tojson }};
+  const isAdmin = !!{{ session.get('is_admin')|tojson }};
+  if (!loggedIn || isAdmin) return;
+  setInterval(async () => {
+    try {
+      const r = await fetch('/server-status.json');
+      const d = await r.json();
+      if (!d.online) location.reload();
+    } catch(e) {}
+  }, 4000);
+})();
 // 🟢 Online player counter
 (function(){
   const el = document.getElementById('online-counter');
@@ -3327,8 +3371,12 @@ def maintenance_gate():
     if not session.get("username") or session.get("is_admin"):
         return
     if request.path in ("/logout", "/switch-account", "/online.json",
-                        "/healthz", "/login", "/register"):
+                        "/server-status.json", "/healthz", "/login",
+                        "/register"):
         return
+    if request.path.startswith("/poker/table/") \
+            and request.path.endswith("/state"):
+        return  # route itself returns the server_off JSON
     status = server_status()
     if not status["online"]:
         return (
@@ -3884,6 +3932,15 @@ def loan_repay():
     return redirect(url_for("index"))
 
 
+@app.get("/server-status.json")
+def server_status_json():
+    status = server_status()
+    return jsonify({
+        "online": status["online"],
+        "message": status["message"],
+    })
+
+
 @app.get("/online.json")
 def online_count():
     with state_transaction() as state:
@@ -4348,6 +4405,12 @@ def poker_table_state(table_id):
     table = state["tables"].get(table_id)
     if table is None:
         abort(404)
+    status = server_status()
+    if not status["online"] and not session.get("is_admin"):
+        return jsonify({
+            "server_off": True,
+            "message": status["message"],
+        }), 503
     # Bots act on poll so invited bots join and play in real time.
     with state_transaction() as write_state:
         account = write_state["accounts"].get(username)
@@ -4863,12 +4926,16 @@ def admin():
                 state["server_online"] = not state.get("server_online", True)
                 _SERVER_STATUS_CACHE["online"] = state["server_online"]
                 _SERVER_STATUS_CACHE["checked"] = time.time()
-                flash(
-                    "🟢 Server is now ONLINE."
-                    if state["server_online"]
-                    else "🔴 Server is now OFFLINE. Players who log in "
-                         "only see the down screen and Logout."
-                )
+                if state["server_online"]:
+                    flash("🟢 Server is now ONLINE.")
+                else:
+                    players, total = shutdown_refunds(state)
+                    flash(
+                        "🔴 Server is now OFFLINE — everyone in a game "
+                        f"was kicked to the down screen in real time and "
+                        f"{players} player(s) were refunded "
+                        f"{money(total)} in bets."
+                    )
                 return redirect(url_for("admin"))
             if action == "server_message":
                 message = request.form.get("server_message", "").strip()

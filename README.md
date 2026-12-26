@@ -187,3 +187,7 @@ back (sometimes mad, sometimes pleading) until unbanned or closed.
 The bot crowd is now 64 AI players with **50+ online** at a time — the
 online counter updates every 5 seconds and naturally dips and surges as
 bots come and go.
+
+Turning the server OFF is real-time: players in a game are moved to the
+down screen within a few seconds, and everyone mid-game (tables and solo
+blackjack) is automatically refunded their bets.
