@@ -1972,53 +1972,126 @@ BASE = """
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Royal Blackjack Casino{% endblock %}</title>
 <style>
- body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b3d2e;color:#f5f0dc;margin:0}
- header{background:#06231a;padding:14px 20px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
- header a{color:#ffd76a;text-decoration:none;font-weight:600}
- header .brand{font-size:20px;color:#fff}
- nav{display:flex;gap:14px;flex-wrap:wrap;margin-left:auto}
- main{max-width:980px;margin:24px auto;padding:0 16px 48px}
- .card{background:#fff;color:#17211c;border-radius:14px;padding:20px;margin:16px 0;box-shadow:0 8px 30px rgba(0,0,0,.35)}
- .flash{background:#fff3cd;color:#664d03;border-radius:10px;padding:12px 16px;margin:12px 0}
+ :root{--bg:#0a2e22;--bg2:#06231a;--gold:#d9a521;--gold2:#ffd76a;
+  --ink:#17211c;--muted:#5b6b62;--card:#ffffff;--line:#e5eae6;
+  --radius:16px;--shadow:0 10px 34px rgba(0,0,0,.32)}
+ *{box-sizing:border-box}
+ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  background:linear-gradient(180deg,var(--bg) 0%,#0d3d2c 340px,#0a2e22 100%);
+  color:#f5f0dc;margin:0;padding-bottom:118px;line-height:1.45}
+ a{color:#0f6b4f;font-weight:600}
+ header{position:sticky;top:0;z-index:30;background:rgba(6,35,26,.94);
+  backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,215,106,.22);
+  padding:10px 18px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+ header a{color:var(--gold2);text-decoration:none;font-weight:600;font-size:15px}
+ header a:hover{color:#fff}
+ header .brand{font-size:19px;color:#fff;font-weight:800;letter-spacing:.2px}
+ nav{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-left:auto}
+ nav form{display:inline;margin:0}
+ nav button{padding:7px 13px;font-size:14px}
+ #online-counter{background:#123f2e;border:1px solid rgba(255,215,106,.25);
+  border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px;color:#eafff3}
+ details.more{position:relative}
+ details.more summary{color:var(--gold2);font-weight:600;cursor:pointer;
+  list-style:none;font-size:15px}
+ details.more summary::-webkit-details-marker{display:none}
+ details.more .menu{position:absolute;right:0;top:calc(100% + 10px);background:#fff;
+  border-radius:14px;box-shadow:var(--shadow);padding:8px;min-width:210px;z-index:40}
+ details.more .menu a{display:block;color:var(--ink);padding:10px 12px;
+  border-radius:9px;font-weight:600}
+ details.more .menu a:hover{background:#eef4ef;color:var(--ink)}
+ main{max-width:1020px;margin:26px auto;padding:0 16px 56px}
+ h1{font-size:30px;margin:0 0 10px;letter-spacing:-.3px}
+ h2{font-size:21px;margin:0 0 12px;letter-spacing:-.2px}
+ h3{margin:14px 0 8px}
+ p{margin:8px 0}
+ .card{background:var(--card);color:var(--ink);border-radius:var(--radius);
+  padding:22px;margin:16px 0;box-shadow:var(--shadow)}
+ .card h2:first-child{margin-top:0}
+ .flash{background:#fff3cd;color:#664d03;border-radius:12px;padding:13px 16px;
+  margin:12px 0;font-weight:600}
  .error{background:#f8d7da;color:#842029}
- input,select,textarea{padding:10px;border:1px solid #bbb;border-radius:8px;margin:4px 0 12px;width:100%;box-sizing:border-box}
- button,.btn{background:#b8860b;color:#fff;border:0;border-radius:9px;padding:11px 18px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
- button.secondary{background:#315c4d} button.danger{background:#a4262c}
+ input,select,textarea{padding:11px 13px;border:1px solid #c9d2cb;border-radius:10px;
+  margin:4px 0 12px;width:100%;font-size:16px;background:#fbfdfb;color:var(--ink)}
+ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:transparent}
+ button,.btn{background:linear-gradient(180deg,#e3b02c,var(--gold));color:#fff;border:0;
+  border-radius:11px;padding:11px 18px;font-weight:700;cursor:pointer;
+  text-decoration:none;display:inline-block;font-size:15px;
+  box-shadow:0 3px 10px rgba(184,134,11,.35);transition:transform .08s,filter .15s}
+ button:hover,.btn:hover{filter:brightness(1.07)}
+ button:active,.btn:active{transform:scale(.98)}
+ button.secondary{background:#315c4d;box-shadow:none}
+ button.danger{background:#a4262c;box-shadow:none}
  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
  .hand{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
- .playing-card{background:#fff;color:#111;border:2px solid #222;border-radius:10px;width:64px;height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;font-weight:800}
- .playing-card.red{color:#c1121f}.playing-card.back{background:#7f1d1d;color:#ffd76a}
- table{width:100%;border-collapse:collapse} th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
- .vip{color:#c1121f;font-weight:800}.muted{color:#5b6b62}.big{font-size:28px;font-weight:800}
- label{font-weight:600} .check{width:auto;margin-right:8px}
- body{padding-bottom:118px}
+ .playing-card{background:#fff;color:#111;border:2px solid #222;border-radius:11px;
+  width:64px;height:90px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;font-size:22px;font-weight:800;
+  box-shadow:0 4px 12px rgba(0,0,0,.18)}
+ .playing-card.red{color:#c1121f}.playing-card.back{background:#7f1d1d;color:var(--gold2)}
+ table{width:100%;border-collapse:collapse}
+ th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+ th{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.6px}
+ tr:last-child td{border-bottom:0}
+ .vip{color:#c1121f;font-weight:800}.muted{color:var(--muted)}
+ .big{font-size:30px;font-weight:800;letter-spacing:-.4px}
+ label{font-weight:600;font-size:14px}
+ .check{width:auto;margin-right:8px}
+ /* dashboard */
+ .hero{background:linear-gradient(135deg,#0d4a34,#06231a 70%);color:#fff;
+  border:1px solid rgba(255,215,106,.35)}
+ .hero h1{color:#fff}
+ .hero .balance{font-size:46px;font-weight:900;letter-spacing:-1px;color:var(--gold2);
+  margin:2px 0 6px}
+ .stat-chips{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}
+ .chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);
+  border-radius:999px;padding:6px 13px;font-size:14px;font-weight:600;color:#fff}
+ .chip a{color:var(--gold2)}
+ .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:12px;margin-top:16px}
+ .tile{background:#fff;color:var(--ink);border-radius:14px;padding:18px 14px;
+  text-align:center;text-decoration:none;font-weight:800;font-size:16px;
+  box-shadow:0 6px 20px rgba(0,0,0,.25);transition:transform .1s}
+ .tile:hover{transform:translateY(-2px);color:var(--ink)}
+ .tile .icon{display:block;font-size:30px;margin-bottom:6px}
+ .tile small{display:block;color:var(--muted);font-weight:600;margin-top:3px}
+ .dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+ .dash-grid .card{margin:0}
+ @media (max-width:760px){.dash-grid{grid-template-columns:1fr}
+  .hero .balance{font-size:38px} main{margin-top:16px}}
+ /* music player */
  #music-player{position:fixed;left:0;right:0;bottom:0;background:#101418;color:#f5f0dc;
-  border-top:2px solid #b8860b;padding:10px 16px;z-index:40;box-shadow:0 -8px 30px rgba(0,0,0,.45)}
- #music-player .mp-row{display:flex;gap:14px;align-items:center;max-width:980px;margin:0 auto;flex-wrap:wrap}
- #mp-toggle{background:#b8860b;border-radius:50%;width:48px;height:48px;font-size:19px;padding:0;flex:none}
+  border-top:2px solid var(--gold);padding:10px 16px;z-index:40;
+  box-shadow:0 -8px 30px rgba(0,0,0,.45)}
+ #music-player .mp-row{display:flex;gap:14px;align-items:center;max-width:1020px;
+  margin:0 auto;flex-wrap:wrap}
+ #mp-toggle{background:var(--gold);border-radius:50%;width:48px;height:48px;
+  font-size:19px;padding:0;flex:none}
  .mp-btn{background:#232a31;border-radius:50%;width:38px;height:38px;padding:0;flex:none}
  #mp-info{min-width:150px;flex:1}
- #mp-art{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none;
+ #mp-title{font-weight:800}
+ #mp-artist{color:#b9c4bb;font-size:13px}
+ #mp-art{width:56px;height:56px;border-radius:9px;object-fit:cover;flex:none;
   box-shadow:0 4px 14px rgba(0,0,0,.5);background:#232a31}
  #mp-art.spinning{animation:artpulse 2s ease-in-out infinite}
  @keyframes artpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
  .mp-track img{width:34px;height:34px;border-radius:5px;object-fit:cover;flex:none}
- #mp-title{font-weight:800}
- #mp-artist{color:#b9c4bb;font-size:13px}
- #mp-progress-wrap{height:6px;background:#2c353d;border-radius:99px;overflow:hidden;flex:2;min-width:120px}
- #mp-progress{height:100%;width:0;background:#ffd76a}
+ #mp-progress-wrap{height:6px;background:#2c353d;border-radius:99px;overflow:hidden;
+  flex:2;min-width:120px}
+ #mp-progress{height:100%;width:0;background:var(--gold2)}
  .eq{display:flex;gap:3px;align-items:flex-end;height:22px}
- .eq span{width:5px;background:#ffd76a;height:5px;border-radius:2px}
+ .eq span{width:5px;background:var(--gold2);height:5px;border-radius:2px}
  .eq.playing span{animation:eqbounce .7s ease-in-out infinite alternate}
- .eq.playing span:nth-child(2){animation-delay:.15s}.eq.playing span:nth-child(3){animation-delay:.3s}
+ .eq.playing span:nth-child(2){animation-delay:.15s}
+ .eq.playing span:nth-child(3){animation-delay:.3s}
  .eq.playing span:nth-child(4){animation-delay:.45s}
  @keyframes eqbounce{from{height:5px}to{height:22px}}
- #mp-playlist{display:none;max-width:980px;margin:10px auto 2px;max-height:220px;overflow:auto}
+ #mp-playlist{display:none;max-width:1020px;margin:10px auto 2px;max-height:220px;overflow:auto}
  #mp-playlist.open{display:block}
- .mp-track{display:flex;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}
- .mp-track:hover{background:#1c232b}.mp-track.current{background:#2a2110;color:#ffd76a}
- .saved-account{display:flex;gap:8px;align-items:center;background:#eef4ef;border-radius:10px;
-  padding:10px 12px;margin:8px 0;cursor:pointer;font-weight:700}
+ .mp-track{display:flex;gap:10px;padding:8px 10px;border-radius:9px;cursor:pointer;align-items:center}
+ .mp-track:hover{background:#1c232b}.mp-track.current{background:#2a2110;color:var(--gold2)}
+ .saved-account{display:flex;gap:8px;align-items:center;background:#eef4ef;border-radius:11px;
+  padding:12px 14px;margin:8px 0;cursor:pointer;font-weight:700}
  .saved-account:hover{background:#dcebe0}
  #music-player.hidden{display:none}
  #mp-show{position:fixed;right:14px;bottom:14px;z-index:41;display:none;
@@ -2029,30 +2102,33 @@ BASE = """
 </style></head><body>
 <header><a class="brand" href="{{ url_for('index') }}">♠ Royal Blackjack Casino</a>
 <nav>
-<span id="online-counter" title="Players online now"
- style="background:#123f2e;border-radius:999px;padding:5px 12px;font-weight:700">
-🟢 … online</span>
+<span id="online-counter" title="Players online now">🟢 … online</span>
 {% if session.get('username') %}
  <a href="{{ url_for('index') }}">Dashboard</a>
  <a href="{{ url_for('blackjack') }}">Blackjack</a>
  <a href="{{ url_for('poker') }}">Card Tables</a>
  <a href="{{ url_for('lootbox') }}">🎁 Lootbox</a>
- <a href="{{ url_for('vbucks') }}">💠 V-Bucks Cards</a>
  <a href="{{ url_for('friends') }}">Friends</a>
- <a href="{{ url_for('shop') }}">Shop</a>
- <a href="{{ url_for('messages') }}">Messages</a>
- <a href="{{ url_for('tickets') }}">🎟️ Tickets</a>
- {% if session.get('is_admin') %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}
- <form method="post" action="{{ url_for('switch_account') }}" style="display:inline">
+ <details class="more"><summary>More ▾</summary>
+  <div class="menu">
+   <a href="{{ url_for('vbucks') }}">💠 V-Bucks Cards</a>
+   <a href="{{ url_for('shop') }}">⚡ Power-Up Shop</a>
+   <a href="{{ url_for('messages') }}">✉️ Messages</a>
+   <a href="{{ url_for('tickets') }}">🎟️ Tickets</a>
+   {% if session.get('is_admin') %}<a href="{{ url_for('admin') }}">🛠️ Admin Panel</a>{% endif %}
+  </div>
+ </details>
+ <form method="post" action="{{ url_for('switch_account') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button class="secondary" type="submit">⇄ Switch account</button>
+  <button class="secondary" type="submit" title="Switch account">⇄ Switch</button>
  </form>
- <form method="post" action="{{ url_for('logout') }}" style="display:inline">
+ <form method="post" action="{{ url_for('logout') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <button class="secondary" type="submit">Logout ({{ session['username'] }})</button>
  </form>
 {% else %}
- <a href="{{ url_for('login') }}">Login</a><a href="{{ url_for('register') }}">Create account</a>
+ <a href="{{ url_for('login') }}">Login</a>
+ <a href="{{ url_for('register') }}">Create account</a>
 {% endif %}
 </nav></header>
 <main>
@@ -2296,29 +2372,27 @@ TEMPLATES = {
 <button type="submit">Create account</button></form></div>
 {% endblock %}""",
     "dashboard.html": """{% extends "base.html" %}{% block content %}
-<div class="card">
- <h1>{% if account.vip %}<span class="vip">👑 {{ account.username }}</span>{% else %}{{ account.username }}{% endif %}</h1>
- <p class="big">{{ money(account.balance) }}</p>
-<p>🔥 Win streak: <strong>{{ account.win_streak or 0 }}</strong>
-(best: {{ account.best_win_streak or 0 }})</p>
-<p>💠 V-Bucks Cards: <strong>{{ account.vbuck_cards|selectattr('opened','equalto',false)|list|length }} unopened</strong>
-· <a href="{{ url_for('vbucks') }}">Open your cards</a></p>
-{% if (account.free_lootboxes or 0) > 0 %}<p>🎁 Free lootbox spins:
-<strong>{{ account.free_lootboxes }}</strong></p>{% endif %}
- <p>Membership: <strong>{{ '👑 VIP' if account.vip else 'Regular' }}</strong>
- {% if account.admin %} · Admin{% endif %}</p>
- <p>Your friend code: <strong style="letter-spacing:3px">{{ account.friend_code }}</strong>
- <span class="muted">(friends add you with this 4-digit code)</span></p>
+<div class="card hero">
+ <h1>{% if account.vip %}👑 {{ account.username }}{% else %}{{ account.username }}{% endif %}</h1>
+ <div class="balance">{{ money(account.balance) }}</div>
+ <div class="stat-chips">
+  <span class="chip">{{ '👑 VIP' if account.vip else 'Regular member' }}{% if account.admin %} · Admin{% endif %}</span>
+  <span class="chip">🔥 {{ account.win_streak or 0 }} win streak (best {{ account.best_win_streak or 0 }})</span>
+  <span class="chip">💠 {{ account.vbuck_cards|selectattr('opened','equalto',false)|list|length }} V-Bucks Cards · <a href="{{ url_for('vbucks') }}">open</a></span>
+  {% if (account.free_lootboxes or 0) > 0 %}<span class="chip">🎁 {{ account.free_lootboxes }} free lootbox spin{{ 's' if account.free_lootboxes != 1 }}</span>{% endif %}
+  <span class="chip">Friend code <strong style="letter-spacing:3px">{{ account.friend_code }}</strong></span>
+ </div>
  {% if account.vip_revocation_notice %}<div class="flash">{{ account.vip_revocation_notice }}</div>{% endif %}
- <div class="row">
-  <a class="btn" href="{{ url_for('blackjack') }}">Play Blackjack</a>
-  <a class="btn" href="{{ url_for('poker') }}">🃏 Card Tables</a>
-  <a class="btn" href="{{ url_for('lootbox') }}">🎁 Lootbox</a>
-  <a class="btn" href="{{ url_for('friends') }}">👥 Friends</a>
-  <a class="btn" href="{{ url_for('shop') }}">Daily Power-Up Shop</a>
-  <a class="btn" href="{{ url_for('messages') }}">Messages</a>
+ <div class="tiles">
+  <a class="tile" href="{{ url_for('blackjack') }}"><span class="icon">♠</span>Blackjack<small>solo vs dealer</small></a>
+  <a class="tile" href="{{ url_for('poker') }}"><span class="icon">🃏</span>Card Tables<small>poker + blackjack with friends &amp; bots</small></a>
+  <a class="tile" href="{{ url_for('lootbox') }}"><span class="icon">🎁</span>Lootbox<small>win V-Bucks cards</small></a>
+  <a class="tile" href="{{ url_for('friends') }}"><span class="icon">👥</span>Friends<small>codes, bots, last online</small></a>
+  <a class="tile" href="{{ url_for('shop') }}"><span class="icon">⚡</span>Power-Up Shop<small>daily deals</small></a>
+  <a class="tile" href="{{ url_for('messages') }}"><span class="icon">✉️</span>Messages<small>chat with admin</small></a>
  </div>
 </div>
+<div class="dash-grid">
 <div class="card"><h2>🏴‍☠️ Pirate Token</h2>
 <div class="row">
 <img src="{{ pirate_token_image }}" alt="Fortnite Pirate Shop Token"
@@ -2428,6 +2502,7 @@ and poker win counts.</p>
 <label>Current password</label><input name="current_password" type="password" required>
 <label>New password (at least 6 characters)</label><input name="new_password" type="password" required>
 <button type="submit">Change password</button></form></div>
+</div>
 {% endblock %}""",
     "blackjack.html": """{% extends "base.html" %}{% block content %}
 """ + CARD_MACRO + """

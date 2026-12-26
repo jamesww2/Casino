@@ -191,3 +191,7 @@ bots come and go.
 Turning the server OFF is real-time: players in a game are moved to the
 down screen within a few seconds, and everyone mid-game (tables and solo
 blackjack) is automatically refunded their bets.
+
+The UI was cleaned up: sticky grouped nav (main links + More menu), a
+dashboard hero card with balance/stat chips and game tiles, two-column
+dashboard cards, and a consistent design system across every page.
