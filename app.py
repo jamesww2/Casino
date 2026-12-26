@@ -395,6 +395,18 @@ LOOTBOX_PRIZES = [
 ]
 
 # =====================================================
+# 🎡 JACKPOT WHEEL — EDIT THESE!
+# =====================================================
+# Extremely rigged. The jackpot starts at $10M, grows every second
+# (bots are spinning too), and every spin adds its cost to the pot.
+# Normal win chance is tiny. Force Win = guaranteed jackpot.
+WHEEL_SPIN_COST = 5000
+JACKPOT_START = 10000000
+JACKPOT_GROWTH_PER_SECOND = 25
+JACKPOT_WIN_CHANCE = 0.00001  # 0.001% — extremely rigged
+WHEEL_CONSOLATION = [0, 0, 0, 50, 0, 100, 0, 250, 0, 0, 500, 0]
+
+# =====================================================
 # 🏦 LOANS — EDIT THESE!
 # =====================================================
 # Loans are ONLY available when a player has no money (balance $0).
@@ -610,6 +622,9 @@ def default_state():
     state = {"accounts": {}, "messages": [], "games": {}, "tables": {},
              "community_wins": 0, "milestone_claimed": False,
              "tickets": [],
+             "jackpot_amount": 10000000,
+             "jackpot_updated": 0,
+             "jackpot_history": [],
              "server_online": True,
              "server_message": "The casino is down for maintenance. "
                                "Check back soon!"}
@@ -654,6 +669,10 @@ def normalize_state(state):
     state.setdefault("community_wins", 0)
     state.setdefault("milestone_claimed", False)
     state.setdefault("tickets", [])
+    state.setdefault("jackpot_amount", JACKPOT_START)
+    if not state.get("jackpot_updated"):
+        state["jackpot_updated"] = time.time()
+    state.setdefault("jackpot_history", [])
     state.setdefault("server_online", True)
     state.setdefault(
         "server_message",
@@ -974,6 +993,20 @@ def give_vbuck_card(account, amount):
     account.setdefault("vbuck_cards", []).append({
         "amount": int(amount), "opened": False, "date": str(date.today()),
     })
+
+
+def current_jackpot(state):
+    """Jackpot is always going up."""
+    amount = float(state.get("jackpot_amount") or JACKPOT_START)
+    updated = float(state.get("jackpot_updated") or time.time())
+    grown = amount + max(0, time.time() - updated) * JACKPOT_GROWTH_PER_SECOND
+    return round(grown, 2)
+
+
+def materialize_jackpot(state):
+    state["jackpot_amount"] = current_jackpot(state)
+    state["jackpot_updated"] = time.time()
+    return state["jackpot_amount"]
 
 
 def record_result(state, username, outcome):
@@ -2112,6 +2145,7 @@ BASE = """
  <a href="{{ url_for('friends') }}">Friends</a>
  <details class="more"><summary>More ▾</summary>
   <div class="menu">
+   <a href="{{ url_for('wheel') }}">🎡 Jackpot Wheel</a>
    <a href="{{ url_for('vbucks') }}">💠 V-Bucks Cards</a>
    <a href="{{ url_for('shop') }}">⚡ Power-Up Shop</a>
    <a href="{{ url_for('messages') }}">✉️ Messages</a>
@@ -2388,6 +2422,7 @@ TEMPLATES = {
   <a class="tile" href="{{ url_for('blackjack') }}"><span class="icon">♠</span>Blackjack<small>solo vs dealer</small></a>
   <a class="tile" href="{{ url_for('poker') }}"><span class="icon">🃏</span>Card Tables<small>poker + blackjack with friends &amp; bots</small></a>
   <a class="tile" href="{{ url_for('lootbox') }}"><span class="icon">🎁</span>Lootbox<small>win V-Bucks cards</small></a>
+  <a class="tile" href="{{ url_for('wheel') }}"><span class="icon">🎡</span>Jackpot Wheel<small>$5,000 spin · $10M+ jackpot</small></a>
   <a class="tile" href="{{ url_for('friends') }}"><span class="icon">👥</span>Friends<small>codes, bots, last online</small></a>
   <a class="tile" href="{{ url_for('shop') }}"><span class="icon">⚡</span>Power-Up Shop<small>daily deals</small></a>
   <a class="tile" href="{{ url_for('messages') }}"><span class="icon">✉️</span>Messages<small>chat with admin</small></a>
@@ -2644,6 +2679,7 @@ and poker win counts.</p>
 <button name="action" value="milestone_add_win" class="secondary" type="submit">+1 community win</button>
 <button name="action" value="milestone_reset" class="danger confirm-first" type="submit">Reset milestone</button>
 <button name="action" value="close_all_tables" class="danger confirm-first" type="submit">Close all tables (refund bets)</button>
+<button name="action" value="set_jackpot" class="secondary" type="submit">Set jackpot to amount</button>
 </div></div>
 </form></div>
 
@@ -3397,6 +3433,113 @@ closeBtn.addEventListener('click', () => location.reload());
 <div class="card"><p>No tickets. Peace and quiet.</p></div>
 {% endfor %}
 {% endblock %}""",
+    "wheel.html": """{% extends "base.html" %}{% block content %}
+<style>
+ [id="wheel-wrap"]{position:relative;width:min(420px,92vw);margin:10px auto}
+ [id="wheel"]{width:100%;aspect-ratio:1;border-radius:50%;
+  box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 0 0 10px #b8860b;
+  transition:transform 5.2s cubic-bezier(.12,.8,.08,1)}
+ [id="wheel-pointer"]{position:absolute;top:-8px;left:50%;transform:translateX(-50%);
+  font-size:42px;z-index:2;text-shadow:0 3px 8px rgba(0,0,0,.5)}
+ [id="jackpot-amount"]{font-size:52px;font-weight:900;color:#b8860b;letter-spacing:-1px}
+ @media (max-width:560px){[id="jackpot-amount"]{font-size:38px}}
+</style>
+<div class="card" style="text-align:center">
+<h1>🎡 Jackpot Wheel</h1>
+<p class="muted">The jackpot is always going up. One spin costs
+<strong>{{ money(cost) }}</strong> and adds to the pot.</p>
+<div id="jackpot-amount">{{ money(jackpot) }}</div>
+<p>Balance: <strong id="wheel-balance">{{ money(account.balance) }}</strong>
+{% if account.force_win %} · <span class="vip">👑 FORCE WIN ON</span>{% endif %}</p>
+<div id="wheel-wrap">
+ <div id="wheel-pointer">▼</div>
+ <canvas id="wheel" width="640" height="640"></canvas>
+</div>
+<button id="spin-btn" style="font-size:20px;padding:16px 36px">
+🎡 Spin for {{ money(cost) }}</button>
+<p id="wheel-result" class="big"></p>
+<p class="muted">Jackpot chance is… extremely rigged. Good luck.</p>
+</div>
+{% if history %}
+<div class="card"><h2>🏆 Jackpot winners</h2>
+{% for entry in history|reverse %}<p>{{ entry }}</p>{% endfor %}</div>
+{% endif %}
+<script>
+const CSRF = {{ csrf_token()|tojson }};
+let jackpot = {{ jackpot|tojson }};
+const growth = {{ growth|tojson }};
+const jackpotEl = document.getElementById('jackpot-amount');
+const resultEl = document.getElementById('wheel-result');
+const balanceEl = document.getElementById('wheel-balance');
+const spinBtn = document.getElementById('spin-btn');
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const SEGMENTS = [
+  {label:'JACKPOT', color:'#ffd76a', text:'#7a5200'},
+  {label:'$0', color:'#315c4d'}, {label:'$0', color:'#0d4a34'},
+  {label:'$50', color:'#7b2ff7'}, {label:'$0', color:'#315c4d'},
+  {label:'$100', color:'#00a2c2'}, {label:'$0', color:'#0d4a34'},
+  {label:'$250', color:'#c1121f'}, {label:'$0', color:'#315c4d'},
+  {label:'$0', color:'#0d4a34'}, {label:'$500', color:'#e36414'},
+  {label:'$0', color:'#315c4d'},
+];
+function fmt(n){return '$'+Number(n).toLocaleString(undefined,
+  {minimumFractionDigits:2,maximumFractionDigits:2});}
+function drawWheel(){
+  const cx=320, cy=320, r=312, step=2*Math.PI/SEGMENTS.length;
+  SEGMENTS.forEach((seg,i)=>{
+    const start=-Math.PI/2 + i*step, end=start+step;
+    ctx.beginPath(); ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,start,end); ctx.closePath();
+    ctx.fillStyle=seg.color; ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=3; ctx.stroke();
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(start+step/2);
+    ctx.textAlign='right'; ctx.fillStyle=seg.text||'#fff';
+    ctx.font='800 '+(seg.label==='JACKPOT'?'27px':'30px')+' system-ui';
+    ctx.fillText(seg.label, r-22, 10); ctx.restore();
+  });
+  ctx.beginPath(); ctx.arc(cx,cy,58,0,2*Math.PI);
+  ctx.fillStyle='#06231a'; ctx.fill();
+  ctx.strokeStyle='#ffd76a'; ctx.lineWidth=5; ctx.stroke();
+  ctx.fillStyle='#ffd76a'; ctx.font='900 34px system-ui';
+  ctx.textAlign='center'; ctx.fillText('🎡',cx,cy+12);
+}
+drawWheel();
+setInterval(()=>{ jackpot += growth/4; jackpotEl.textContent = fmt(jackpot); },250);
+setInterval(async()=>{
+  try{
+    const r=await fetch('/wheel/jackpot.json'); const d=await r.json();
+    jackpot=d.jackpot; jackpotEl.textContent=fmt(jackpot);
+  }catch(e){}
+},5000);
+let rotation=0;
+spinBtn.addEventListener('click', async()=>{
+  spinBtn.disabled=true; resultEl.textContent='';
+  const body=new FormData(); body.append('csrf_token',CSRF);
+  let data=null;
+  try{
+    const r=await fetch("{{ url_for('wheel_spin') }}",{method:'POST',body});
+    data=await r.json();
+    if(!r.ok) throw new Error(data.error||'failed');
+  }catch(e){
+    resultEl.textContent=e.message||'Something went wrong';
+    spinBtn.disabled=false; return;
+  }
+  const step=360/SEGMENTS.length;
+  const target=360 - (data.segment*step + step/2);
+  rotation += 360*7 + ((target - (rotation%360)) + 360)%360;
+  canvas.style.transform='rotate('+rotation+'deg)';
+  setTimeout(()=>{
+    jackpot=data.jackpot; jackpotEl.textContent=fmt(jackpot);
+    balanceEl.textContent=fmt(data.balance);
+    resultEl.textContent=data.jackpot_won
+      ? '🏆🎉 JACKPOT!!! You won '+fmt(data.prize)+'!!!'
+      : (data.prize>0 ? 'You won '+fmt(data.prize) : 'So close… $0. Spin again?');
+    spinBtn.disabled=false;
+  },5350);
+});
+</script>
+{% endblock %}""",
 }
 
 app.jinja_loader = DictLoader(TEMPLATES)
@@ -4042,6 +4185,85 @@ def online_count():
             "players_online": sum(1 for a in online if not a.get("bot")),
             "bots_online": sum(1 for a in online if a.get("bot")),
             "total": len(state["accounts"]),
+        })
+
+
+@app.get("/wheel")
+@login_required
+def wheel():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        return render_template(
+            "wheel.html",
+            account=account,
+            cost=WHEEL_SPIN_COST,
+            jackpot=current_jackpot(state),
+            growth=JACKPOT_GROWTH_PER_SECOND,
+            history=state.get("jackpot_history", [])[-10:],
+        )
+
+
+@app.get("/wheel/jackpot.json")
+def wheel_jackpot():
+    state = read_state()
+    return jsonify({"jackpot": current_jackpot(state)})
+
+
+@app.post("/wheel/spin")
+@login_required
+def wheel_spin():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        if account["balance"] < WHEEL_SPIN_COST:
+            return jsonify({
+                "error": (
+                    f"A spin costs {money(WHEEL_SPIN_COST)} — you have "
+                    f"{money(account['balance'])}."
+                )
+            }), 400
+        account["balance"] = round(account["balance"] - WHEEL_SPIN_COST, 2)
+        jackpot = materialize_jackpot(state) + WHEEL_SPIN_COST
+        state["jackpot_amount"] = jackpot
+        state["jackpot_updated"] = time.time()
+        forced = force_win_on(state, username)
+        won_jackpot = forced or random.random() < JACKPOT_WIN_CHANCE
+        if won_jackpot:
+            prize = jackpot
+            account["balance"] = round(account["balance"] + prize, 2)
+            state["jackpot_history"].append(
+                f"{date.today()}: {username} won {money(prize)}"
+                + (" 👑 (Force Win)" if forced else "")
+            )
+            state["jackpot_history"] = state["jackpot_history"][-20:]
+            state["jackpot_amount"] = JACKPOT_START
+            state["jackpot_updated"] = time.time()
+            record_result(state, username, "win")
+            maybe_award_pirate_token(state, username)
+            segment = 0
+        else:
+            prize = random.choice(WHEEL_CONSOLATION)
+            if prize:
+                account["balance"] = round(account["balance"] + prize, 2)
+            segment = WHEEL_CONSOLATION.index(prize) + 1 \
+                if prize in WHEEL_CONSOLATION else 1
+            # Map prize to a matching visual segment.
+            segment = {0: 1, 50: 3, 100: 5, 250: 7, 500: 10}.get(prize, 1)
+            if prize > WHEEL_SPIN_COST:
+                record_result(state, username, "win")
+            elif prize == 0:
+                record_result(state, username, "loss")
+        return jsonify({
+            "prize": prize,
+            "jackpot_won": won_jackpot,
+            "segment": segment,
+            "balance": account["balance"],
+            "jackpot": current_jackpot(state),
         })
 
 
@@ -5030,6 +5252,11 @@ def admin():
                     _SERVER_STATUS_CACHE["message"] = state["server_message"]
                     _SERVER_STATUS_CACHE["checked"] = time.time()
                     flash("Server down message saved.")
+                return redirect(url_for("admin"))
+            if action == "set_jackpot" and global_amount > 0:
+                state["jackpot_amount"] = global_amount
+                state["jackpot_updated"] = time.time()
+                flash(f"🎡 Jackpot set to {money(global_amount)}.")
                 return redirect(url_for("admin"))
             if action == "give_everyone_money" and global_amount > 0:
                 for other in state["accounts"].values():

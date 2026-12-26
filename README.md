@@ -199,3 +199,9 @@ dashboard cards, and a consistent design system across every page.
 **Granting admin**: the main ADMIN account can Grant/Revoke Admin on any
 player card in the Admin Panel. Granted admin persists across logins and
 restarts until revoked; only the main ADMIN can grant or revoke it.
+
+**🎡 Jackpot Wheel** (`/wheel`): $5,000 per spin, jackpot starts at
+$10,000,000 and grows every second plus every spin cost. Extremely rigged
+(0.001% jackpot chance, small consolation prizes) — but Force Win
+guarantees the jackpot, which then resets to $10M. Admins can set the
+jackpot amount from Global tools.
