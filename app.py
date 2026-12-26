@@ -1790,6 +1790,22 @@ and poker win counts.</p>
 <input id="player-search" placeholder="🔍 Search players…" style="max-width:420px;margin:0 auto">
 </div>
 
+<div class="card"><h2 style="text-align:center">🌍 Global tools</h2>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="username" value="ADMIN">
+<div class="action-group"><h4>🎉 Event money — give every player</h4>
+<input name="amount" type="number" step="0.01" min="0" placeholder="Amount $ for everyone">
+<div class="row"><button name="action" value="give_everyone_money" type="submit">Give everyone money</button>
+<button name="action" value="give_everyone_lootbox" class="secondary" type="submit">Give everyone a free lootbox</button></div></div>
+<div class="action-group"><h4>🏆 Community milestone</h4>
+<div class="row">
+<button name="action" value="milestone_add_win" class="secondary" type="submit">+1 community win</button>
+<button name="action" value="milestone_reset" class="danger confirm-first" type="submit">Reset milestone</button>
+<button name="action" value="close_all_tables" class="danger confirm-first" type="submit">Close all tables (refund bets)</button>
+</div></div>
+</form></div>
+
 <div class="admin-grid" id="player-grid">
 {% for player in players %}
 {% set name = player.name %}{% set other = player.account %}
@@ -1837,6 +1853,20 @@ and poker win counts.</p>
  <button name="action" value="toggle_force_win" type="submit">Force Win: {{ 'ON' if other.force_win else 'OFF' }}</button>
  </div></div>
 
+ <div class="action-group"><h4>🎁 Rewards</h4>
+ <div class="row">
+ <button name="action" value="give_pirate_token" type="submit">🏴‍☠️ Give Pirate Token</button>
+ <button name="action" value="give_free_lootbox" type="submit">🎁 Give free lootbox</button>
+ </div>
+ <div class="row" style="margin-top:8px">
+ <button name="action" value="give_vbucks" class="secondary" type="submit">Give V-Bucks (amount)</button>
+ <button name="action" value="reset_streak" class="secondary" type="submit">Reset win streak</button>
+ </div></div>
+
+ <div class="action-group"><h4>✉️ Message player</h4>
+ <input name="admin_message" type="text" placeholder="Message to {{ name }}">
+ <div class="row"><button name="action" value="message_player" type="submit">Send message</button></div></div>
+
  <div class="action-group"><h4>🔑 Password</h4>
  <input name="new_password" type="text" placeholder="New password">
  <div class="row"><button name="action" value="reset_password" type="submit">Reset password</button></div></div>
@@ -1868,8 +1898,9 @@ document.querySelectorAll('.confirm-first').forEach(btn => {
     if (!btn.dataset.armed) {
       e.preventDefault();
       btn.dataset.armed = '1';
-      btn.textContent = '⚠️ Tap again to delete';
-      setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Delete account'; }, 4000);
+      btn.dataset.label = btn.textContent;
+      btn.textContent = '⚠️ Tap again to confirm';
+      setTimeout(() => { delete btn.dataset.armed; btn.textContent = btn.dataset.label; }, 4000);
     }
   });
 });
@@ -3616,6 +3647,50 @@ def admin():
         if request.method == "POST":
             target_name = find_username(state, request.form.get("username", ""))
             action = request.form.get("action", "")
+            try:
+                global_amount = float(request.form.get("amount") or 0)
+            except ValueError:
+                global_amount = 0
+            if action == "give_everyone_money" and global_amount > 0:
+                for other in state["accounts"].values():
+                    other["balance"] = round(
+                        other["balance"] + global_amount, 2
+                    )
+                flash(
+                    f"Gave {money(global_amount)} to every player "
+                    f"({len(state['accounts'])} accounts)."
+                )
+                return redirect(url_for("admin"))
+            if action == "give_everyone_lootbox":
+                for other in state["accounts"].values():
+                    other["free_lootboxes"] = (
+                        int(other.get("free_lootboxes") or 0) + 1
+                    )
+                flash("Gave every player a free lootbox spin 🎁")
+                return redirect(url_for("admin"))
+            if action == "milestone_add_win":
+                record_result(state, username, "win")
+                # record_result also bumped the admin's streak; undo that part
+                account["win_streak"] = max(
+                    0, int(account.get("win_streak") or 0) - 1
+                )
+                flash(
+                    f"Community wins: {state.get('community_wins', 0)}"
+                    f"/{COMMUNITY_MILESTONE_WINS}"
+                )
+                return redirect(url_for("admin"))
+            if action == "milestone_reset":
+                state["community_wins"] = 0
+                state["milestone_claimed"] = False
+                flash("Community milestone reset.")
+                return redirect(url_for("admin"))
+            if action == "close_all_tables":
+                count = len(state.get("tables", {}))
+                for table in list(state.get("tables", {}).values()):
+                    refund_unsettled(state, table)
+                state["tables"] = {}
+                flash(f"Closed {count} table(s); unsettled bets refunded.")
+                return redirect(url_for("admin"))
             if target_name is None:
                 flash("Player not found.", "error")
                 return redirect(url_for("admin"))
@@ -3653,6 +3728,35 @@ def admin():
                     target["vip"] = True
                     target["vip_purchase_date"] = str(date.today())
                     flash(f"VIP granted to {target_name}.")
+            elif action == "give_pirate_token":
+                target["pirate_tokens"] = (
+                    int(target.get("pirate_tokens") or 0) + 1
+                )
+                flash(f"🏴‍☠️ Gave a Pirate Token to {target_name}.")
+            elif action == "give_free_lootbox":
+                target["free_lootboxes"] = (
+                    int(target.get("free_lootboxes") or 0) + 1
+                )
+                flash(f"🎁 Gave a free lootbox spin to {target_name}.")
+            elif action == "give_vbucks" and amount > 0:
+                target["vbucks"] = int(target.get("vbucks") or 0) + int(amount)
+                flash(f"Gave {int(amount):,} V-Bucks to {target_name}.")
+            elif action == "reset_streak":
+                target["win_streak"] = 0
+                flash(f"Reset {target_name}'s win streak.")
+            elif action == "message_player":
+                text = request.form.get("admin_message", "").strip()
+                if not text:
+                    flash("Type a message first.", "error")
+                else:
+                    state["messages"].append({
+                        "sender": username,
+                        "recipient": target_name,
+                        "message": text,
+                        "read": False,
+                        "date": str(date.today()),
+                    })
+                    flash(f"Message sent to {target_name}.")
             elif action == "toggle_force_win":
                 target["force_win"] = not target.get("force_win")
                 flash(

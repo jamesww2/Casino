@@ -131,3 +131,8 @@ The Admin Panel is organized into stat cards (accounts, total money, VIPs,
 community wins, open tables, Pirate Tokens) plus a searchable grid of
 player cards with grouped actions: Money, Power-up, VIP & Force Win,
 Password, and Danger zone.
+
+Extra admin options: give Pirate Tokens / free lootboxes / V-Bucks, reset a
+win streak, message a player directly, give everyone money or a free
+lootbox, add a community win, reset the milestone, and close all tables
+with refunds.
