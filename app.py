@@ -580,7 +580,10 @@ def default_state():
     Set SEED_LEGACY=0 for a completely fresh casino.
     """
     state = {"accounts": {}, "messages": [], "games": {}, "tables": {},
-             "community_wins": 0, "milestone_claimed": False}
+             "community_wins": 0, "milestone_claimed": False,
+             "server_online": True,
+             "server_message": "The casino is down for maintenance. "
+                               "Check back soon!"}
     admin_password = os.environ.get("ADMIN_PASSWORD", "")
     state["accounts"]["ADMIN"] = default_account(
         "ADMIN",
@@ -621,6 +624,11 @@ def normalize_state(state):
     state.setdefault("tables", {})
     state.setdefault("community_wins", 0)
     state.setdefault("milestone_claimed", False)
+    state.setdefault("server_online", True)
+    state.setdefault(
+        "server_message",
+        "The casino is down for maintenance. Check back soon!",
+    )
     if not isinstance(state["tables"], dict):
         state["tables"] = {}
     if not isinstance(state["accounts"], dict):
@@ -679,7 +687,8 @@ def normalize_state(state):
     assign_friend_codes(state)
     prune_tables(state)
     ensure_bots(state)
-    simulate_bots(state)
+    if state.get("server_online", True):
+        simulate_bots(state)
     return state
 
 
@@ -2016,6 +2025,34 @@ CARD_MACRO = """
 
 TEMPLATES = {
     "base.html": BASE,
+    "maintenance.html": """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server Down — Royal Blackjack Casino</title>
+<style>
+ body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b3d2e;
+  color:#f5f0dc;margin:0;display:flex;min-height:100vh;align-items:center;
+  justify-content:center}
+ .box{background:#fff;color:#17211c;border-radius:16px;padding:36px 30px;
+  max-width:440px;margin:20px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+ button{background:#b8860b;color:#fff;border:0;border-radius:9px;
+  padding:12px 22px;font-weight:700;cursor:pointer;font-size:16px}
+ .online{background:#123f2e;color:#f5f0dc;border-radius:999px;
+  padding:5px 14px;font-weight:700;display:inline-block}
+</style></head><body>
+<div class="box">
+ <div style="font-size:56px">🛠️</div>
+ <h1>Server is down</h1>
+ <p>{{ message }}</p>
+ <p><span class="online">🟢 0 online</span></p>
+ <p style="color:#5b6b62">You're logged in as <strong>{{ username }}</strong>,
+ but the casino is closed right now.</p>
+ <form method="post" action="{{ url_for('logout') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit">Logout</button>
+ </form>
+</div>
+</body></html>""",
     "login.html": """{% extends "base.html" %}{% block content %}
 <div class="card"><h1>Login</h1>
 <div id="saved-accounts"></div>
@@ -2319,6 +2356,16 @@ and poker win counts.</p>
 <input name="amount" type="number" step="0.01" min="0" placeholder="Amount $ for everyone">
 <div class="row"><button name="action" value="give_everyone_money" type="submit">Give everyone money</button>
 <button name="action" value="give_everyone_lootbox" class="secondary" type="submit">Give everyone a free lootbox</button></div></div>
+<div class="action-group"><h4>🖥️ Server settings</h4>
+<p>Server is currently
+<strong>{{ '🟢 ONLINE' if stats.server_online else '🔴 OFFLINE — players only see the down screen' }}</strong></p>
+<input name="server_message" type="text" value="{{ stats.server_message }}"
+ placeholder="Message players see while the server is down">
+<div class="row">
+<button name="action" value="server_message" class="secondary" type="submit">Save down message</button>
+<button name="action" value="server_toggle" class="{{ 'danger confirm-first' if stats.server_online else '' }}" type="submit">
+{{ '🔴 Turn server OFF' if stats.server_online else '🟢 Turn server ON' }}</button>
+</div></div>
 <div class="action-group"><h4>🏆 Community milestone</h4>
 <div class="row">
 <button name="action" value="milestone_add_win" class="secondary" type="submit">+1 community win</button>
@@ -3056,6 +3103,46 @@ def refresh_presence():
         app.logger.exception("Could not refresh presence")
 
 
+_SERVER_STATUS_CACHE = {"online": True, "message": "", "checked": 0}
+
+
+def server_status():
+    now = time.time()
+    if now - _SERVER_STATUS_CACHE["checked"] > 5:
+        try:
+            state = read_state()
+            _SERVER_STATUS_CACHE["online"] = bool(
+                state.get("server_online", True)
+            )
+            _SERVER_STATUS_CACHE["message"] = state.get(
+                "server_message", ""
+            )
+        except Exception:
+            app.logger.exception("Could not read server status")
+        _SERVER_STATUS_CACHE["checked"] = now
+    return _SERVER_STATUS_CACHE
+
+
+@app.before_request
+def maintenance_gate():
+    if not session.get("username") or session.get("is_admin"):
+        return
+    if request.path in ("/logout", "/switch-account", "/online.json",
+                        "/healthz", "/login", "/register"):
+        return
+    status = server_status()
+    if not status["online"]:
+        return (
+            render_template(
+                "maintenance.html",
+                message=status["message"]
+                or "The casino is down for maintenance. Check back soon!",
+                username=session.get("username"),
+            ),
+            503,
+        )
+
+
 @app.before_request
 def csrf_protect():
     if request.method == "POST":
@@ -3601,6 +3688,11 @@ def loan_repay():
 @app.get("/online.json")
 def online_count():
     with state_transaction() as state:
+        if not state.get("server_online", True):
+            return jsonify({
+                "online": 0, "players_online": 0, "bots_online": 0,
+                "total": len(state["accounts"]), "server_online": False,
+            })
         accounts = state["accounts"].values()
         online = [a for a in accounts if is_online(a)]
         return jsonify({
@@ -4479,6 +4571,25 @@ def admin():
                 global_amount = float(request.form.get("amount") or 0)
             except ValueError:
                 global_amount = 0
+            if action == "server_toggle":
+                state["server_online"] = not state.get("server_online", True)
+                _SERVER_STATUS_CACHE["online"] = state["server_online"]
+                _SERVER_STATUS_CACHE["checked"] = time.time()
+                flash(
+                    "🟢 Server is now ONLINE."
+                    if state["server_online"]
+                    else "🔴 Server is now OFFLINE. Players who log in "
+                         "only see the down screen and Logout."
+                )
+                return redirect(url_for("admin"))
+            if action == "server_message":
+                message = request.form.get("server_message", "").strip()
+                if message:
+                    state["server_message"] = message[:300]
+                    _SERVER_STATUS_CACHE["message"] = state["server_message"]
+                    _SERVER_STATUS_CACHE["checked"] = time.time()
+                    flash("Server down message saved.")
+                return redirect(url_for("admin"))
             if action == "give_everyone_money" and global_amount > 0:
                 for other in state["accounts"].values():
                     other["balance"] = round(
@@ -4654,6 +4765,8 @@ def admin():
             "milestone_goal": COMMUNITY_MILESTONE_WINS,
             "milestone_claimed": bool(state.get("milestone_claimed")),
             "open_tables": len(state.get("tables", {})),
+            "server_online": bool(state.get("server_online", True)),
+            "server_message": state.get("server_message", ""),
             "pirate_tokens": sum(
                 int(p["account"].get("pirate_tokens") or 0) for p in players
             ),

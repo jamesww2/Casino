@@ -171,3 +171,8 @@ Pirate Token drops, and the community milestone like everyone else. Add a
 bot as a friend on the Friends page and invite them to any table — they'll
 join, bet, play/fold, hit/stand/double, confirm Final Showdowns, and chat.
 An **online player counter** in the header shows players + bots online.
+
+**🖥️ Server settings** (Admin Panel → Global tools): turn the server OFF
+and set the down message. Players can still log in, but then only see the
+"Server is down" screen with 0 online and a Logout button. Admins bypass
+the down screen so they can turn it back on.
