@@ -2849,6 +2849,18 @@ updateLiveStats(); setInterval(updateLiveStats, 2000);
         form: btn.form, name: btn.name, value: btn.value,
         at: Date.now(),
       };
+      if (btn.name) {
+        // Write the button's action into the form itself so it
+        // survives even when the browser drops the submitter.
+        btn.form.querySelectorAll('input[data-btn-action]')
+          .forEach(el => el.remove());
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = btn.name;
+        hidden.value = btn.value || '';
+        hidden.dataset.btnAction = '1';
+        btn.form.appendChild(hidden);
+      }
     }
   }, true);
   document.addEventListener('submit', async e => {
