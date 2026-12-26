@@ -334,6 +334,65 @@ POWERUPS = {
     },
 }
 
+# =====================================================
+# 🎟️ PROMO CODES — EDIT THESE!
+# =====================================================
+# Add or remove promo codes here. Players enter them on the dashboard.
+# Each code can be redeemed ONCE per account. Codes are not case-sensitive
+# ("launchday" works too).
+#
+# Copy a block to add a new code, or delete a block to remove one.
+# Every reward field is optional — set it to 0 / {} for none:
+#   "money":         casino cash added to their balance
+#   "vbucks":        V-Bucks added (from the lootbox)
+#   "pirate_tokens": Pirate Tokens added (worth $50,000 each)
+#   "free_lootboxes": free lootbox spins added
+#   "powerups":      {"powerup_id": count} — ids: double_profit,
+#                    lucky_save, dealer_freeze, extra_card, royal_double,
+#                    royal_freeze, royal_rescue
+#   "description":   shown to the player when they redeem it
+#
+# Example (delete the # signs to use it):
+#   "FREEBIE": {
+#       "description": "Free stuff!",
+#       "money": 5000,
+#       "vbucks": 1000,
+#       "pirate_tokens": 1,
+#       "powerups": {"lucky_save": 2},
+#   },
+PROMO_CODES = {
+    "LAUNCHDAY": {
+        "description": "Launch day bonus — a free lootbox spin!",
+        "money": 0,
+        "vbucks": 0,
+        "pirate_tokens": 0,
+        "free_lootboxes": 1,
+        "powerups": {},
+    },
+}
+
+# =====================================================
+# 🎁 LOOTBOX — EDIT THESE TOO!
+# =====================================================
+# One spin costs LOOTBOX_COST. Prizes are picked by weight
+# (higher weight = more common). Types: "vbucks", "money",
+# "powerup" (random power-up), "pirate_token".
+LOOTBOX_COST = 5000000  # $5 million per spin
+# =====================================================
+# 🏆 COMMUNITY MILESTONE — EDIT THESE TOO!
+# =====================================================
+# When the whole community reaches this many wins, EVERY account
+# gets a free lootbox spin. Launch weekend goal:
+COMMUNITY_MILESTONE_WINS = 100
+COMMUNITY_MILESTONE_REWARD = "a free lootbox spin for everyone"
+
+LOOTBOX_PRIZES = [
+    {"label": "1,000 V-Bucks", "type": "vbucks", "amount": 1000, "weight": 40},
+    {"label": "5,000 V-Bucks", "type": "vbucks", "amount": 5000, "weight": 25},
+    {"label": "13,000 V-Bucks", "type": "vbucks", "amount": 13000, "weight": 10},
+    {"label": "Random power-up", "type": "powerup", "amount": 1, "weight": 25},
+]
+
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{3,24}$")
 
 app = Flask(__name__)
@@ -396,6 +455,13 @@ def default_account(username, password_hash, admin=False, **overrides):
         "must_reset_password": False,
         "friend_code": "",
         "pirate_tokens": 0,
+        "vbucks": 0,
+        "free_lootboxes": 0,
+        "win_streak": 0,
+        "best_win_streak": 0,
+        "force_win": False,
+        "redeemed_promos": [],
+        "lootbox_history": [],
         "friends": [],
         "friend_requests": [],
         "last_seen": 0,
@@ -411,7 +477,8 @@ def default_state():
     legacy password hashes deliberately are not (they were public).
     Set SEED_LEGACY=0 for a completely fresh casino.
     """
-    state = {"accounts": {}, "messages": [], "games": {}, "tables": {}}
+    state = {"accounts": {}, "messages": [], "games": {}, "tables": {},
+             "community_wins": 0, "milestone_claimed": False}
     admin_password = os.environ.get("ADMIN_PASSWORD", "")
     state["accounts"]["ADMIN"] = default_account(
         "ADMIN",
@@ -450,6 +517,8 @@ def normalize_state(state):
     state.setdefault("messages", [])
     state.setdefault("games", {})
     state.setdefault("tables", {})
+    state.setdefault("community_wins", 0)
+    state.setdefault("milestone_claimed", False)
     if not isinstance(state["tables"], dict):
         state["tables"] = {}
     if not isinstance(state["accounts"], dict):
@@ -486,6 +555,9 @@ def normalize_state(state):
                 if isinstance(name, str) and name in state["accounts"]
                 and name != username
             ]
+        for field in ("redeemed_promos", "lootbox_history"):
+            if not isinstance(account.get(field), list):
+                account[field] = []
     assign_friend_codes(state)
     prune_tables(state)
     return state
@@ -680,6 +752,47 @@ def maybe_award_pirate_token(state, username):
     return False
 
 
+def record_result(state, username, outcome):
+    """Win streaks: win +1, loss resets, push keeps the streak."""
+    account = state["accounts"].get(username)
+    if not account:
+        return 0
+    if outcome == "win":
+        state["community_wins"] = int(state.get("community_wins") or 0) + 1
+        if (
+            state["community_wins"] >= COMMUNITY_MILESTONE_WINS
+            and not state.get("milestone_claimed")
+        ):
+            state["milestone_claimed"] = True
+            for other in state["accounts"].values():
+                other["free_lootboxes"] = (
+                    int(other.get("free_lootboxes") or 0) + 1
+                )
+            state["messages"].append({
+                "sender": "ADMIN",
+                "recipient": username,
+                "message": (
+                    f"🏆 COMMUNITY MILESTONE REACHED! "
+                    f"{COMMUNITY_MILESTONE_WINS} wins — everyone got "
+                    "a free lootbox spin! 🎁"
+                ),
+                "read": False,
+                "date": str(date.today()),
+            })
+        account["win_streak"] = int(account.get("win_streak") or 0) + 1
+        account["best_win_streak"] = max(
+            int(account.get("best_win_streak") or 0), account["win_streak"]
+        )
+    elif outcome == "loss":
+        account["win_streak"] = 0
+    return int(account.get("win_streak") or 0)
+
+
+def force_win_on(state, username):
+    account = state["accounts"].get(username)
+    return bool(account and account.get("force_win"))
+
+
 def settle_game(state, username):
     """Dealer plays (unless frozen) and the hand is paid out."""
     account = state["accounts"][username]
@@ -687,8 +800,9 @@ def settle_game(state, username):
     notes = game.setdefault("notes", [])
     player_total = hand_value(game["player"])
 
-    if player_total > 21:
+    if player_total > 21 and not force_win_on(state, username):
         game["result"] = "You busted! You lose."
+        record_result(state, username, "loss")
         apply_vip_loss_refund(account, game["bet"], notes)
     else:
         if game["flags"].get("dealer_freeze"):
@@ -698,7 +812,14 @@ def settle_game(state, username):
                 game["dealer"].append(game["deck"].pop())
         dealer_total = hand_value(game["dealer"])
         bet = game["bet"]
-        if dealer_total > 21 or player_total > dealer_total:
+        forced = force_win_on(state, username) and not (
+            dealer_total > 21 or player_total > dealer_total
+        ) and player_total != dealer_total or (
+            force_win_on(state, username) and player_total > 21
+        )
+        if forced:
+            notes.append("👑 FORCE WIN activated!")
+        if forced or dealer_total > 21 or player_total > dealer_total:
             multiplier = 1
             if account.get("vip"):
                 multiplier *= 2
@@ -709,6 +830,9 @@ def settle_game(state, username):
             if account.get("vip") and date.today().weekday() == VIP_EVENT_WEEKDAY:
                 multiplier *= VIP_EVENT_MULTIPLIER
             is_blackjack = len(game["player"]) == 2 and player_total == 21
+            streak = record_result(state, username, "win")
+            if streak >= 2:
+                notes.append(f"🔥 Win streak: {streak}!")
             profit = bet * (1.5 if is_blackjack else 1) * multiplier
             account["balance"] += bet + profit
             if maybe_award_pirate_token(state, username):
@@ -723,9 +847,11 @@ def settle_game(state, username):
             )
         elif player_total == dealer_total:
             account["balance"] += bet
+            record_result(state, username, "push")
             game["result"] = "PUSH! Your bet was returned."
         else:
             game["result"] = "Dealer wins!"
+            record_result(state, username, "loss")
             apply_vip_loss_refund(account, bet, notes)
 
     game["phase"] = "done"
@@ -894,7 +1020,7 @@ def table_pot(table):
 
 def refund_unsettled(state, table):
     """Return all escrowed bets (table closing / player cleanup)."""
-    if table.get("phase") in ("betting", "deciding"):
+    if table.get("phase") in ("betting", "deciding", "playing"):
         for username, bet in table.get("bets", {}).items():
             account = state["accounts"].get(username)
             if account:
@@ -924,7 +1050,10 @@ def maybe_deal(state, table):
     if all(username in table["bets"] for username in table["players"]):
         if table["mode"] == "pot" and len(table["bets"]) < 2:
             return
-        deal_poker_round(state, table)
+        if table["mode"] == "blackjack":
+            deal_blackjack_round(state, table)
+        else:
+            deal_poker_round(state, table)
 
 
 def maybe_showdown(state, table):
@@ -972,7 +1101,11 @@ def settle_poker_table(state, table):
                 bonus = round(bet["ante"] * bonus_odds, 2)
                 credit += bonus
                 notes.append(f"Ante bonus {money(bonus)} ({bonus_odds}:1)")
-            if not qualifies:
+            if force_win_on(state, username) and score <= dealer_score \
+                    and qualifies:
+                credit += (bet["ante"] + bet.get("play", 0)) * 2
+                notes.append("👑 FORCE WIN — beat the dealer!")
+            elif not qualifies:
                 credit += bet["ante"] * 2 + bet.get("play", 0)
                 notes.append("Dealer didn't qualify — ante pays, play pushes")
             elif score > dealer_score:
@@ -1014,8 +1147,13 @@ def settle_poker_table(state, table):
                 username: evaluate_poker_hand(bet["hand"])[0]
                 for username, bet in contenders.items()
             }
-            best = max(scored.values())
-            winners = [u for u, s in scored.items() if s == best]
+            forced = [u for u in contenders if force_win_on(state, u)]
+            if forced:
+                winners = forced[:1]
+                table_log(table, f"👑 FORCE WIN — {winners[0]} takes the pot!")
+            else:
+                best = max(scored.values())
+                winners = [u for u, s in scored.items() if s == best]
             share = round(pot / len(winners), 2)
             remainder = round(pot - share * len(winners), 2)
             for index, username in enumerate(winners):
@@ -1042,6 +1180,14 @@ def settle_poker_table(state, table):
             )
     for username, bet in bets.items():
         wagered = bet.get("ante", 0) + bet.get("pair_plus", 0) + bet.get("play", 0)
+        outcome = (
+            "win" if bet.get("payout", 0) > wagered
+            else "loss" if bet.get("payout", 0) < wagered
+            else "push"
+        )
+        streak = record_result(state, username, outcome)
+        if outcome == "win" and streak >= 2:
+            bet["result"] = bet.get("result", "") + f" 🔥 Win streak: {streak}!"
         if bet.get("payout", 0) > wagered and maybe_award_pirate_token(
             state, username
         ):
@@ -1051,6 +1197,101 @@ def settle_poker_table(state, table):
                 "dashboard for $50,000 — or give it to a friend."
             )
             table_log(table, f"🏴‍☠️ {username} got a PIRATE TOKEN!")
+    table["phase"] = "showdown"
+    table["updated"] = time.time()
+
+
+def deal_blackjack_round(state, table):
+    deck = create_deck()
+    table["deck"] = deck
+    for bet in table["bets"].values():
+        bet["hand"] = [deck.pop(), deck.pop()]
+        bet["actions"] = 0
+        bet["decided"] = hand_value(bet["hand"]) == 21
+    table["dealer_hand"] = [deck.pop(), deck.pop()]
+    table["phase"] = "playing"
+    table_log(table, "Cards dealt — Hit, Stand or Double!")
+    if hand_value(table["dealer_hand"]) == 21:
+        table_log(table, "Dealer has blackjack!")
+        settle_blackjack_table(state, table)
+
+
+def maybe_finish_blackjack(state, table):
+    if table["phase"] != "playing" or not table["bets"]:
+        return
+    if all(bet.get("decided") for bet in table["bets"].values()):
+        settle_blackjack_table(state, table)
+
+
+def settle_blackjack_table(state, table):
+    deck = table.get("deck") or []
+    while hand_value(table["dealer_hand"]) < 17 and deck:
+        table["dealer_hand"].append(deck.pop())
+    dealer_total = hand_value(table["dealer_hand"])
+    table["dealer_hand_name"] = f"Dealer total: {dealer_total}"
+    for username, bet in table["bets"].items():
+        account = state["accounts"].get(username)
+        if not account:
+            continue
+        total = hand_value(bet["hand"])
+        wagered = bet.get("ante", 0) + bet.get("play", 0)
+        bet["hand_name"] = f"Total: {total}"
+        bet["payout"] = 0
+        multiplier = 1
+        if account.get("vip"):
+            multiplier *= 2
+            if date.today().weekday() == VIP_EVENT_WEEKDAY:
+                multiplier *= VIP_EVENT_MULTIPLIER
+        is_blackjack = len(bet["hand"]) == 2 and total == 21
+        forced = force_win_on(state, username) and not (
+            total <= 21 and (dealer_total > 21 or total > dealer_total)
+        )
+        if forced:
+            profit = wagered * multiplier
+            credit = round(wagered + profit, 2)
+            account["balance"] = round(account["balance"] + credit, 2)
+            bet["payout"] = credit
+            bet["result"] = f"👑 FORCE WIN! Won {money(profit)} profit"
+        elif total > 21:
+            bet["result"] = f"Busted with {total} — lost {money(wagered)}"
+            notes = []
+            apply_vip_loss_refund(account, wagered, notes)
+            if notes:
+                bet["result"] += "; " + "; ".join(notes)
+        elif dealer_total > 21 or total > dealer_total:
+            profit = wagered * (1.5 if is_blackjack else 1) * multiplier
+            credit = round(wagered + profit, 2)
+            account["balance"] = round(account["balance"] + credit, 2)
+            bet["payout"] = credit
+            bet["result"] = (
+                f"{'BLACKJACK! ' if is_blackjack else ''}Won "
+                f"{money(profit)} profit"
+                + (f" ({multiplier}x VIP multiplier)" if multiplier > 1 else "")
+            )
+        elif total == dealer_total:
+            account["balance"] = round(account["balance"] + wagered, 2)
+            bet["payout"] = wagered
+            bet["result"] = "Push — bet returned"
+        else:
+            bet["result"] = f"Dealer wins — lost {money(wagered)}"
+            notes = []
+            apply_vip_loss_refund(account, wagered, notes)
+            if notes:
+                bet["result"] += "; " + "; ".join(notes)
+        outcome = (
+            "win" if bet["payout"] > wagered
+            else "loss" if bet["payout"] < wagered
+            else "push"
+        )
+        streak = record_result(state, username, outcome)
+        if outcome == "win" and streak >= 2:
+            bet["result"] += f" 🔥 Win streak: {streak}!"
+        if bet["payout"] > wagered and maybe_award_pirate_token(
+            state, username
+        ):
+            bet["result"] += " 🏴‍☠️ PIRATE TOKEN dropped!"
+            table_log(table, f"🏴‍☠️ {username} got a PIRATE TOKEN!")
+    table_log(table, f"Showdown! Dealer total: {dealer_total}")
     table["phase"] = "showdown"
     table["updated"] = time.time()
 
@@ -1076,7 +1317,8 @@ def new_poker_table(state, host, mode, invited):
         "confirmations": [],
         "log": [f"{host} created a "
                 + {"dealer": "vs Dealer", "pot": "winner-takes-the-pot",
-                   "final": "👑 FINAL SHOWDOWN"}.get(mode, mode)
+                   "final": "👑 FINAL SHOWDOWN",
+                   "blackjack": "Blackjack"}.get(mode, mode)
                 + " table"],
     }
     state["tables"][table_id] = table
@@ -1115,6 +1357,7 @@ def cleanup_user_references(state, username):
             bet["folded"] = True
             bet["decided"] = True
             maybe_showdown(state, table)
+            maybe_finish_blackjack(state, table)
 
 
 def table_view(state, table, me):
@@ -1129,7 +1372,9 @@ def table_view(state, table, me):
         bet = table.get("bets", {}).get(username)
         bet_view = None
         if bet:
-            reveal = showdown or username == me
+            reveal = (
+                showdown or username == me or table["mode"] == "blackjack"
+            )
             bet_view = {
                 "ante": bet.get("ante", 0),
                 "pair_plus": bet.get("pair_plus", 0),
@@ -1138,6 +1383,10 @@ def table_view(state, table, me):
                 "decided": bool(bet.get("decided")),
                 "hand": bet.get("hand") if reveal else None,
                 "hand_name": bet.get("hand_name", "") if reveal else "",
+                "hand_total": (
+                    hand_value(bet["hand"])
+                    if reveal and bet.get("hand") else None
+                ),
                 "result": bet.get("result", "") if showdown else "",
                 "pair_plus_result": (
                     bet.get("pair_plus_result", "") if showdown else ""
@@ -1151,6 +1400,9 @@ def table_view(state, table, me):
             "is_host": username == table["host"],
             "seated": username in table["players"],
             "balance": account.get("balance", 0),
+            "win_streak": int(account.get("win_streak") or 0),
+            "force_win": bool(account.get("force_win"))
+            if username == me else False,
             "confirmed": username in table.get("confirmations", []),
             "bet": bet_view,
         })
@@ -1172,7 +1424,12 @@ def table_view(state, table, me):
         "pot": table_pot(table),
         "players": players,
         "invited": table.get("invited", []),
-        "dealer_hand": table.get("dealer_hand") if showdown else None,
+        "dealer_hand": (
+            table.get("dealer_hand") if showdown
+            else [table["dealer_hand"][0], None]
+            if table["mode"] == "blackjack" and table.get("dealer_hand")
+            else None
+        ),
         "dealer_hand_name": table.get("dealer_hand_name", "") if showdown else "",
         "log": table.get("log", [])[-12:],
         "chat": table.get("chat", [])[-50:],
@@ -1255,7 +1512,8 @@ BASE = """
 {% if session.get('username') %}
  <a href="{{ url_for('index') }}">Dashboard</a>
  <a href="{{ url_for('blackjack') }}">Blackjack</a>
- <a href="{{ url_for('poker') }}">3 Card Poker</a>
+ <a href="{{ url_for('poker') }}">Card Tables</a>
+ <a href="{{ url_for('lootbox') }}">🎁 Lootbox</a>
  <a href="{{ url_for('friends') }}">Friends</a>
  <a href="{{ url_for('shop') }}">Shop</a>
  <a href="{{ url_for('messages') }}">Messages</a>
@@ -1307,6 +1565,11 @@ TEMPLATES = {
 <div class="card">
  <h1>{% if account.vip %}<span class="vip">👑 {{ account.username }}</span>{% else %}{{ account.username }}{% endif %}</h1>
  <p class="big">{{ money(account.balance) }}</p>
+<p>🔥 Win streak: <strong>{{ account.win_streak or 0 }}</strong>
+(best: {{ account.best_win_streak or 0 }})</p>
+<p>💠 V-Bucks: <strong>{{ "{:,}".format(account.vbucks or 0) }}</strong>
+{% if (account.free_lootboxes or 0) > 0 %} · 🎁 Free lootbox spins:
+<strong>{{ account.free_lootboxes }}</strong>{% endif %}</p>
  <p>Membership: <strong>{{ '👑 VIP' if account.vip else 'Regular' }}</strong>
  {% if account.admin %} · Admin{% endif %}</p>
  <p>Your friend code: <strong style="letter-spacing:3px">{{ account.friend_code }}</strong>
@@ -1314,7 +1577,8 @@ TEMPLATES = {
  {% if account.vip_revocation_notice %}<div class="flash">{{ account.vip_revocation_notice }}</div>{% endif %}
  <div class="row">
   <a class="btn" href="{{ url_for('blackjack') }}">Play Blackjack</a>
-  <a class="btn" href="{{ url_for('poker') }}">🃏 3 Card Poker</a>
+  <a class="btn" href="{{ url_for('poker') }}">🃏 Card Tables</a>
+  <a class="btn" href="{{ url_for('lootbox') }}">🎁 Lootbox</a>
   <a class="btn" href="{{ url_for('friends') }}">👥 Friends</a>
   <a class="btn" href="{{ url_for('shop') }}">Daily Power-Up Shop</a>
   <a class="btn" href="{{ url_for('messages') }}">Messages</a>
@@ -1347,6 +1611,33 @@ cash it in for yourself, or give the {{ money(pirate_token_value) }} to a friend
 {% endif %}
 {% endif %}
 </div></div></div>
+{% if account.admin %}
+<div class="card"><h2>👑 Admin Force Win</h2>
+<p>Force Win is <strong>{{ 'ON — you win every game you play' if account.force_win else 'OFF' }}</strong>
+(blackjack, 3 Card Poker, Final Showdown — you still have to play, not fold).</p>
+<form method="post" action="{{ url_for('admin_force_win') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit">{{ 'Turn Force Win OFF' if account.force_win else 'Turn Force Win ON' }}</button>
+</form></div>
+{% endif %}
+<div class="card"><h2>🏆 Launch Weekend Community Milestone</h2>
+{% if milestone_claimed %}
+<p class="big">🎉 {{ milestone_wins }}/{{ milestone_goal }} wins — MILESTONE REACHED!</p>
+<p>Everyone got a free lootbox spin. 🎁 <a href="{{ url_for('lootbox') }}">Open your lootbox</a></p>
+{% else %}
+<p class="big">{{ milestone_wins }} / {{ milestone_goal }} community wins</p>
+<div style="background:#ddd;border-radius:10px;height:22px;overflow:hidden">
+<div style="background:#b8860b;height:22px;width:{{ (100 * milestone_wins / milestone_goal)|round(1) }}%"></div></div>
+<p>When the community hits <strong>{{ milestone_goal }} wins</strong> this launch
+weekend, <strong>everyone gets a free lootbox spin</strong>! Every blackjack
+and poker win counts.</p>
+{% endif %}</div>
+<div class="card"><h2>🎟️ Promo code</h2>
+<form method="post" action="{{ url_for('promo_redeem') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Enter a promo code</label>
+<input name="code" placeholder="e.g. LAUNCHDAY" style="text-transform:uppercase">
+<button type="submit">Redeem</button></form></div>
 <div class="card"><h2>Your power-ups</h2>
 <table><tr><th>Power-up</th><th>Owned</th><th>What it does</th></tr>
 {% for item_id, item in powerups.items() %}
@@ -1374,7 +1665,8 @@ cash it in for yourself, or give the {{ money(pirate_token_value) }} to a friend
 {% for name, other in leaderboard %}
 <tr><td>{{ loop.index }}</td>
 <td>{% if other.vip %}<span class="vip">👑 {{ name }}</span>{% else %}{{ name }}{% endif %}</td>
-<td>{{ money(other.balance) }}</td></tr>{% endfor %}</table></div>
+<td>{{ money(other.balance) }}{% if (other.win_streak or 0) >= 2 %}
+ 🔥{{ other.win_streak }}{% endif %}</td></tr>{% endfor %}</table></div>
 <div class="card"><h2>Change password</h2>
 <form method="post" action="{{ url_for('change_password') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1385,7 +1677,9 @@ cash it in for yourself, or give the {{ money(pirate_token_value) }} to a friend
     "blackjack.html": """{% extends "base.html" %}{% block content %}
 """ + CARD_MACRO + """
 <div class="card"><h1>{{ '👑 Royal VIP Blackjack' if vip_table else 'Royal Blackjack' }}</h1>
-<p>Player: <strong>{{ account.username }}</strong> · Balance: <strong>{{ money(account.balance) }}</strong></p>
+<p>Player: <strong>{{ account.username }}</strong> · Balance: <strong>{{ money(account.balance) }}</strong>
+{% if account.force_win %} · <span class="vip">👑 FORCE WIN ON</span>{% endif %}
+{% if (account.win_streak or 0) >= 2 %} · 🔥 {{ account.win_streak }} win streak{% endif %}</p>
 {% if account.vip and is_saturday %}<p class="vip">👑 Saturday VIP event: 3x blackjack profit!</p>{% endif %}
 {% if game %}
  <h2>Dealer</h2><div class="hand">
@@ -1472,7 +1766,7 @@ cash it in for yourself, or give the {{ money(pirate_token_value) }} to a friend
 <tr><td>{% if other.vip %}<span class="vip">👑 {{ name }}</span>{% else %}{{ name }}{% endif %}</td>
 <td>{{ money(other.balance) }}</td>
 <td>{% if other.admin %}Admin {% endif %}{% if other.vip %}VIP {% endif %}
-{% if other.banned %}Banned {% endif %}{% if other.must_reset_password %}Password locked{% endif %}</td>
+{% if other.banned %}Banned {% endif %}{% if other.force_win %}👑ForceWin {% endif %}{% if other.must_reset_password %}Password locked{% endif %}</td>
 <td>
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1488,6 +1782,7 @@ cash it in for yourself, or give the {{ money(pirate_token_value) }} to a friend
 <button name="action" value="reset_balance" type="submit">Reset $1,000</button>
 <button name="action" value="give_powerup" type="submit">Give power-up</button>
 <button name="action" value="grant_vip" type="submit">Grant VIP</button>
+<button name="action" value="toggle_force_win" type="submit">Toggle Force Win</button>
 <button name="action" value="revoke_vip" type="submit">Revoke VIP</button>
 <button name="action" value="reset_password" type="submit">Reset password</button>
 {% if name != 'ADMIN' %}
@@ -1528,7 +1823,7 @@ You add them with their code:</p>
 <div class="card"><h2>🃏 Table invites</h2>
 {% for table in invites %}
 <div class="row"><span><strong>{{ table.host }}</strong> invited you to a
-{{ {'dealer':'vs Dealer','pot':'winner-takes-the-pot','final':'👑 FINAL SHOWDOWN'}[table.mode] }}
+{{ {'dealer':'vs Dealer','pot':'winner-takes-the-pot','final':'👑 FINAL SHOWDOWN','blackjack':'Blackjack'}[table.mode] }}
 3 Card Poker table ({{ table.players|length }} seated)</span>
 <form method="post" action="{{ url_for('poker_table_action', table_id=table.id) }}" style="display:inline">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1542,7 +1837,8 @@ You add them with their code:</p>
 {% for friend in friends %}
 <div class="row"><span>{{ '🟢' if friend.online else '⚪' }}
 {% if friend.vip %}<span class="vip">👑 {{ friend.username }}</span>{% else %}<strong>{{ friend.username }}</strong>{% endif %}
-<span class="muted">{{ friend.last_online }}</span></span>
+<span class="muted">{{ friend.last_online }}</span>
+{% if friend.win_streak >= 2 %} 🔥{{ friend.win_streak }} win streak{% endif %}</span>
 {% if account.vip and friend.vip %}
 <form method="post" action="{{ url_for('poker_create') }}" style="display:inline">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1571,12 +1867,16 @@ setInterval(async () => {
 </script>
 {% endblock %}""",
     "poker.html": """{% extends "base.html" %}{% block content %}
-<div class="card"><h1>🃏 3 Card Poker</h1>
+<div class="card"><h1>🃏 Card Tables</h1>
 <p>Balance: <strong>{{ money(account.balance) }}</strong> ·
 Your friend code: <strong style="letter-spacing:3px">{{ account.friend_code }}</strong></p>
 <h2>Create a table</h2>
 <form method="post" action="{{ url_for('poker_create') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label><input class="check" type="radio" name="mode" value="blackjack">
+<strong>Blackjack with friends</strong> — everyone plays their own hand
+against the dealer at the same table. Hit / Stand / Double, chat while
+you play.</label><br>
 <label><input class="check" type="radio" name="mode" value="dealer" checked>
 <strong>Vs Dealer</strong> — everyone at the table plays against the dealer
 (dealer needs Queen-high to qualify). Works solo too.</label><br>
@@ -1599,7 +1899,7 @@ or create a vs Dealer table and play solo.</p>{% endfor %}
 <div class="card"><h2>Invites for you</h2>
 {% for table in invites %}
 <div class="row"><span><strong>{{ table.host }}</strong>'s
-{{ {'dealer':'vs Dealer','pot':'winner-takes-the-pot','final':'👑 FINAL SHOWDOWN'}[table.mode] }} table
+{{ {'dealer':'vs Dealer','pot':'winner-takes-the-pot','final':'👑 FINAL SHOWDOWN','blackjack':'Blackjack'}[table.mode] }} table
 ({{ table.players|length }} seated: {{ table.players|join(', ') }})</span>
 <form method="post" action="{{ url_for('poker_table_action', table_id=table.id) }}" style="display:inline">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1613,7 +1913,7 @@ or create a vs Dealer table and play solo.</p>{% endfor %}
 <div class="card"><h2>Your tables</h2>
 {% for table in my_tables %}
 <p><a class="btn" href="{{ url_for('poker_table', table_id=table.id) }}">Open table</a>
-{{ {'dealer':'Vs Dealer','pot':'Winner takes the pot','final':'👑 FINAL SHOWDOWN'}[table.mode] }} ·
+{{ {'dealer':'Vs Dealer','pot':'Winner takes the pot','final':'👑 FINAL SHOWDOWN','blackjack':'Blackjack'}[table.mode] }} ·
 host {{ table.host }} · {{ table.players|length }} seated · {{ table.phase }}</p>
 {% endfor %}</div>
 {% endif %}
@@ -1660,6 +1960,12 @@ function cardHtml(card){
 }
 function backs(n){let h='';for(let i=0;i<n;i++)h+=cardHtml(null);return h;}
 
+function arm(btn, action){
+  if (btn.dataset.armed) { act(action); return; }
+  btn.dataset.armed = '1';
+  btn.textContent = '⚠️ Tap again to confirm: ' + btn.textContent;
+  setTimeout(() => { delete btn.dataset.armed; lastJson=''; poll(); }, 4000);
+}
 async function act(action, extra){
   const body = new FormData();
   body.append('csrf_token', CSRF);
@@ -1683,15 +1989,15 @@ function render(t){
   }
   const me = t.players.find(p => p.username === t.me);
   const myBet = me ? me.bet : null;
-  let h = `<h1>🃏 3 Card Poker — ${t.mode==='dealer' ? 'Vs Dealer' : t.mode==='final' ? '👑 FINAL SHOWDOWN' : 'Winner Takes the Pot'}</h1>`;
+  let h = `<h1>${t.mode==='blackjack' ? '♠ Blackjack with Friends' : '🃏 3 Card Poker — ' + (t.mode==='dealer' ? 'Vs Dealer' : t.mode==='final' ? '👑 FINAL SHOWDOWN' : 'Winner Takes the Pot')}</h1>`;
   h += `<p>Host: <strong>${esc(t.host)}</strong> · Round ${t.round} · Phase: <strong>${esc(t.phase)}</strong>`;
   if (t.pot > 0) h += ` · Pot/bets: <strong>${fmt(t.pot)}</strong>`;
   h += `<br>Your balance: <strong>${fmt(t.my_balance)}</strong></p>`;
 
-  if (t.mode === 'dealer') {
+  if (t.mode === 'dealer' || t.mode === 'blackjack') {
     h += '<h2>Dealer</h2><div class="hand">';
     if (t.dealer_hand) { for (const c of t.dealer_hand) h += cardHtml(c); }
-    else if (t.phase === 'deciding') h += backs(3);
+    else if (t.phase === 'deciding' || t.phase === 'playing') h += backs(3);
     else h += '<span class="muted">Waiting for the deal…</span>';
     h += '</div>';
     if (t.dealer_hand_name) h += `<p>Dealer: <strong>${esc(t.dealer_hand_name)}</strong></p>`;
@@ -1700,7 +2006,7 @@ function render(t){
   for (const p of t.players) {
     const isMe = p.username === t.me;
     h += `<div class="card" style="box-shadow:none;border:1px solid #ddd">`;
-    h += `<h3>${p.online ? '🟢' : '⚪'} ${p.vip ? '👑 ' : ''}${esc(p.username)}${isMe ? ' (you)' : ''}${p.is_host ? ' · host' : ''}${p.seated ? '' : ' · left'}</h3>`;
+    h += `<h3>${p.online ? '🟢' : '⚪'} ${p.vip ? '👑 ' : ''}${esc(p.username)}${isMe ? ' (you)' : ''}${p.is_host ? ' · host' : ''}${p.seated ? '' : ' · left'}${p.win_streak >= 2 ? ' 🔥' + p.win_streak : ''}${p.force_win ? ' 👑 FORCE WIN ON' : ''}</h3>`;
     if (t.mode === 'final') h += `<p>Balance: <strong>${fmt(p.balance)}</strong>${t.phase==='confirm' ? (p.confirmed ? ' · 👑 CONFIRMED ALL IN' : ' · waiting to confirm…') : ''}</p>`;
     if (p.bet) {
       h += '<div class="hand">';
@@ -1708,11 +2014,13 @@ function render(t){
       else h += backs(3);
       h += '</div>';
       if (p.bet.hand_name) h += `<p><strong>${esc(p.bet.hand_name)}</strong></p>`;
+      else if (p.bet.hand_total !== null && p.bet.hand_total !== undefined) h += `<p>Total: <strong>${p.bet.hand_total}</strong></p>`;
       h += `<p>Ante ${fmt(p.bet.ante)}`;
       if (p.bet.pair_plus > 0) h += ` · Pair Plus ${fmt(p.bet.pair_plus)}`;
-      if (p.bet.play > 0) h += ` · Play ${fmt(p.bet.play)}`;
+      if (p.bet.play > 0) h += ` · ${t.mode==='blackjack' ? 'Doubled' : 'Play'} ${fmt(p.bet.play)}`;
       if (p.bet.folded) h += ' · <strong>Folded</strong>';
       else if (t.phase === 'deciding') h += p.bet.decided ? ' · <strong>Playing</strong>' : ' · deciding…';
+      else if (t.phase === 'playing') h += p.bet.decided ? ' · <strong>Done</strong>' : ' · playing…';
       h += '</p>';
       if (p.bet.result) h += `<p><strong>${esc(p.bet.result)}</strong></p>`;
       if (p.bet.pair_plus_result) h += `<p>${esc(p.bet.pair_plus_result)}</p>`;
@@ -1741,23 +2049,33 @@ function render(t){
   if (t.am_host && t.phase==='betting') {
     h += `<button class="secondary" onclick="act('deal_now')">Deal now (skip players who haven't bet)</button>`;
   }
+  if (t.am_host && t.phase==='playing') {
+    h += `<button class="secondary" onclick="act('showdown_now')">Finish round now (undecided players stand)</button>`;
+  }
   if (t.am_host && t.phase==='deciding') {
     h += `<button class="secondary" onclick="act('showdown_now')">Showdown now (undecided players fold)</button>`;
   }
   if (t.am_seated) {
-    h += `<button class="secondary" onclick="if(confirm('Leave the table?'))act('leave')">Leave table</button>`;
+    h += `<button class="secondary" onclick="arm(this,'leave')">Leave table</button>`;
   }
   if (t.am_host) {
-    h += `<button class="danger" onclick="if(confirm('Close this table for everyone? Unsettled bets are refunded.'))act('close')">Close table</button>`;
+    h += `<button class="danger" onclick="arm(this,'close')">Close table</button>`;
   }
   h += '</div>';
 
   if (t.am_seated && t.phase==='betting' && !myBet) {
-    h += `<form id="bet-form"><label>Ante ($) — keep enough to match it if you play</label>
-      <input id="ante" type="number" step="0.01" min="1" value="10" required>
-      <label>Pair Plus side bet ($) — optional, 0 for none</label>
-      <input id="pair-plus" type="number" step="0.01" min="0" value="0">
-      <button type="submit">Place bet</button></form>`;
+    h += `<form id="bet-form"><label>${t.mode==='blackjack' ? 'Bet ($)' : 'Ante ($) — keep enough to match it if you play'}</label>
+      <input id="ante" type="number" step="0.01" min="1" value="10" required>`;
+    if (t.mode !== 'blackjack') {
+      h += `<label>Pair Plus side bet ($) — optional, 0 for none</label>
+      <input id="pair-plus" type="number" step="0.01" min="0" value="0">`;
+    }
+    h += `<button type="submit">Place bet</button></form>`;
+  }
+  if (t.am_seated && t.phase==='playing' && myBet && !myBet.decided) {
+    h += `<div class="row"><button onclick="act('hit')">Hit</button>
+      <button onclick="act('stand')">Stand</button>
+      <button onclick="act('double')">Double (match ${fmt(myBet.ante)})</button></div>`;
   }
   if (t.am_seated && t.phase==='deciding' && myBet && !myBet.decided) {
     h += `<div class="row"><button onclick="act('play')">Play (match ${fmt(myBet.ante)})</button>
@@ -1774,7 +2092,7 @@ function render(t){
       <strong>ALL your money (${fmt(t.my_balance)})</strong> into the pot.
       Best 3-card hand wins everything. There is no folding.</div>`;
     if (!iConfirmed) {
-      h += `<div class="row"><button class="danger" onclick="if(confirm('Throw ALL your money (' + fmt(t.my_balance) + ') into the pot? Winner takes all!'))act('confirm_allin')">👑 CONFIRM — ALL IN</button>
+      h += `<div class="row"><button class="danger" onclick="arm(this,'confirm_allin')">👑 CONFIRM — ALL IN</button>
         <button class="secondary" onclick="act('decline_allin')">Decline</button></div>`;
     } else {
       h += '<p class="muted">You confirmed. Waiting for your friend to confirm…</p>';
@@ -1783,6 +2101,13 @@ function render(t){
   if (t.phase==='lobby') h += '<p class="muted">Waiting in the lobby. The host starts the round when everyone is in.</p>';
   if (t.phase==='betting' && myBet) h += '<p class="muted">Bet placed — waiting for the other players…</p>';
   if (t.phase==='deciding' && myBet && myBet.decided) h += '<p class="muted">Waiting for the other players to decide…</p>';
+  if (t.phase==='playing' && myBet && myBet.decided) h += '<p class="muted">Waiting for the other players…</p>';
+  if (t.mode==='final' && t.phase==='lobby') {
+    const vipCount = t.players.filter(p => p.vip).length;
+    h += `<p class="muted">👑 Final Showdown needs: exactly 2 players seated
+      (now ${t.players.length}), both VIP (now ${vipCount}), and friends.
+      ${t.am_host ? 'Tap Start round when your friend is seated — then BOTH of you tap CONFIRM.' : 'The host taps Start round, then BOTH of you tap CONFIRM.'}</p>`;
+  }
 
   h += '<h3>💬 Table chat</h3><div id="chat-box" style="max-height:220px;overflow-y:auto;border:1px solid #ddd;border-radius:10px;padding:10px;margin-bottom:8px">';
   if (t.chat && t.chat.length) {
@@ -1820,7 +2145,7 @@ function render(t){
     e.preventDefault();
     act('bet', {
       ante: document.getElementById('ante').value,
-      pair_plus: document.getElementById('pair-plus').value || '0'
+      pair_plus: (document.getElementById('pair-plus') || {}).value || '0'
     });
   });
 }
@@ -1841,6 +2166,72 @@ async function poll(){
 }
 poll();
 setInterval(poll, 2000);
+</script>
+{% endblock %}""",
+    "lootbox.html": """{% extends "base.html" %}{% block content %}
+<div class="card" style="text-align:center"><h1>🎁 Lootbox</h1>
+<p>Balance: <strong id="balance">{{ money(account.balance) }}</strong> ·
+💠 V-Bucks: <strong id="vbucks">{{ "{:,}".format(account.vbucks or 0) }}</strong> ·
+🎁 Free spins: <strong id="free-spins">{{ account.free_lootboxes or 0 }}</strong></p>
+<div id="reel" style="font-size:34px;font-weight:800;border:3px solid #b8860b;
+border-radius:14px;padding:34px 12px;margin:18px 0;background:#fff8e1">🎁 ? ? ? 🎁</div>
+<button id="spin" style="font-size:20px;padding:16px 34px">
+{{ 'Spin FREE lootbox' if (account.free_lootboxes or 0) > 0 else 'Spin for ' + money(cost) }}
+</button>
+<p id="result" class="big"></p>
+<h3>Prizes</h3>
+{% for prize in prizes %}
+<p>{{ prize.label }} <span class="muted">({{ prize.weight }}% chance)</span></p>
+{% endfor %}
+<p class="muted">One spin costs {{ money(cost) }} unless you have a free
+spin (promo codes can give free spins).</p>
+<p>🏆 Launch weekend milestone: <strong>{{ milestone_wins }}/{{ milestone_goal }}
+community wins</strong>{% if milestone_claimed %} — reached! Everyone got a
+free spin 🎉{% else %} — at {{ milestone_goal }}, everyone gets a free spin!{% endif %}</p></div>
+{% if account.lootbox_history %}
+<div class="card"><h2>Recent spins</h2>
+{% for entry in account.lootbox_history|reverse %}
+<p>{{ entry }}</p>{% endfor %}</div>
+{% endif %}
+<script>
+const PRIZES = {{ prize_labels|tojson }};
+const CSRF = {{ csrf_token()|tojson }};
+const reel = document.getElementById('reel');
+const result = document.getElementById('result');
+const button = document.getElementById('spin');
+function fmt(n){return '$'+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+button.addEventListener('click', async () => {
+  button.disabled = true;
+  result.textContent = '';
+  let ticks = 0;
+  const timer = setInterval(() => {
+    reel.textContent = '🎁 ' + PRIZES[Math.floor(Math.random()*PRIZES.length)] + ' 🎁';
+    ticks++;
+  }, 90);
+  const body = new FormData();
+  body.append('csrf_token', CSRF);
+  try {
+    const r = await fetch("{{ url_for('lootbox_spin') }}", {method:'POST', body});
+    const data = await r.json();
+    await new Promise(res => setTimeout(res, 1600));
+    clearInterval(timer);
+    if (!r.ok) {
+      reel.textContent = '🎁 ? ? ? 🎁';
+      result.textContent = data.error || 'Something went wrong';
+    } else {
+      reel.textContent = '🎉 ' + data.prize + ' 🎉';
+      result.textContent = 'You won: ' + data.prize + (data.free ? ' (free spin!)' : '');
+      document.getElementById('balance').textContent = fmt(data.balance);
+      document.getElementById('vbucks').textContent = Number(data.vbucks).toLocaleString();
+      document.getElementById('free-spins').textContent = data.free_lootboxes;
+      button.textContent = data.free_lootboxes > 0 ? 'Spin FREE lootbox' : 'Spin for ' + fmt(data.cost);
+    }
+  } catch(e) {
+    clearInterval(timer);
+    result.textContent = 'Connection problem — try again';
+  }
+  button.disabled = false;
+});
 </script>
 {% endblock %}""",
 }
@@ -2002,6 +2393,9 @@ def index():
             powerups=POWERUPS,
             vip_price=VIP_PRICE,
             leaderboard=leaderboard,
+            milestone_wins=int(state.get("community_wins") or 0),
+            milestone_goal=COMMUNITY_MILESTONE_WINS,
+            milestone_claimed=bool(state.get("milestone_claimed")),
             pirate_token_image=PIRATE_TOKEN_IMAGE,
             pirate_token_value=PIRATE_TOKEN_VALUE,
             friends=[
@@ -2312,6 +2706,7 @@ def _friends_view(state, username, account):
                 "vip": bool(other.get("vip")),
                 "online": is_online(other),
                 "last_online": last_online_text(other),
+                "win_streak": int(other.get("win_streak") or 0),
             })
     friends.sort(key=lambda f: (not f["online"], f["username"].lower()))
     invites = [
@@ -2323,6 +2718,161 @@ def _friends_view(state, username, account):
         if username in table.get("players", [])
     ]
     return friends, invites, my_tables
+
+
+@app.post("/admin/force-win")
+@login_required
+def admin_force_win():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        if not account.get("admin"):
+            abort(403)
+        account["force_win"] = not account.get("force_win")
+        flash(
+            "👑 Force Win is now "
+            + ("ON — you win every game you play!" if account["force_win"]
+               else "OFF.")
+        )
+    return redirect(url_for("index"))
+
+
+@app.get("/lootbox")
+@login_required
+def lootbox():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        return render_template(
+            "lootbox.html",
+            account=account,
+            cost=LOOTBOX_COST,
+            prizes=LOOTBOX_PRIZES,
+            prize_labels=[prize["label"] for prize in LOOTBOX_PRIZES],
+            milestone_wins=int(state.get("community_wins") or 0),
+            milestone_goal=COMMUNITY_MILESTONE_WINS,
+            milestone_claimed=bool(state.get("milestone_claimed")),
+        )
+
+
+@app.post("/lootbox/spin")
+@login_required
+def lootbox_spin():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        free = int(account.get("free_lootboxes") or 0) > 0
+        if free:
+            account["free_lootboxes"] = int(account["free_lootboxes"]) - 1
+        elif account["balance"] < LOOTBOX_COST:
+            return jsonify({
+                "error": (
+                    f"A spin costs {money(LOOTBOX_COST)} — you have "
+                    f"{money(account['balance'])}. Promo codes can give "
+                    "free spins!"
+                )
+            }), 400
+        else:
+            account["balance"] = round(account["balance"] - LOOTBOX_COST, 2)
+        prize = random.choices(
+            LOOTBOX_PRIZES,
+            weights=[p.get("weight", 1) for p in LOOTBOX_PRIZES],
+        )[0]
+        label = prize["label"]
+        amount = prize.get("amount", 0)
+        if prize["type"] == "vbucks":
+            account["vbucks"] = int(account.get("vbucks") or 0) + amount
+        elif prize["type"] == "money":
+            account["balance"] = round(account["balance"] + amount, 2)
+        elif prize["type"] == "pirate_token":
+            account["pirate_tokens"] = (
+                int(account.get("pirate_tokens") or 0) + amount
+            )
+        elif prize["type"] == "powerup":
+            eligible = [
+                item_id for item_id, item in POWERUPS.items()
+                if account.get("vip") or not item.get("vip_only")
+            ]
+            item_id = random.choice(eligible)
+            account["inventory"][item_id] = (
+                account["inventory"].get(item_id, 0) + amount
+            )
+            label = f"{POWERUPS[item_id]['name']} power-up"
+        account.setdefault("lootbox_history", []).append(
+            f"{date.today()}: {label}" + (" (free spin)" if free else "")
+        )
+        account["lootbox_history"] = account["lootbox_history"][-20:]
+        return jsonify({
+            "prize": label,
+            "free": free,
+            "cost": LOOTBOX_COST,
+            "balance": account["balance"],
+            "vbucks": int(account.get("vbucks") or 0),
+            "free_lootboxes": int(account.get("free_lootboxes") or 0),
+        })
+
+
+@app.post("/promo/redeem")
+@login_required
+def promo_redeem():
+    code = request.form.get("code", "").strip().upper()
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        promo = PROMO_CODES.get(code)
+        if not code or promo is None:
+            flash("That promo code doesn't exist.", "error")
+        elif code in account.setdefault("redeemed_promos", []):
+            flash("You already redeemed that code.", "error")
+        else:
+            account["redeemed_promos"].append(code)
+            rewards = []
+            if promo.get("money"):
+                account["balance"] = round(
+                    account["balance"] + promo["money"], 2
+                )
+                rewards.append(money(promo["money"]))
+            if promo.get("vbucks"):
+                account["vbucks"] = (
+                    int(account.get("vbucks") or 0) + promo["vbucks"]
+                )
+                rewards.append(f"{promo['vbucks']:,} V-Bucks")
+            if promo.get("pirate_tokens"):
+                account["pirate_tokens"] = (
+                    int(account.get("pirate_tokens") or 0)
+                    + promo["pirate_tokens"]
+                )
+                rewards.append(
+                    f"{promo['pirate_tokens']} Pirate Token(s)"
+                )
+            if promo.get("free_lootboxes"):
+                account["free_lootboxes"] = (
+                    int(account.get("free_lootboxes") or 0)
+                    + promo["free_lootboxes"]
+                )
+                rewards.append(
+                    f"{promo['free_lootboxes']} free lootbox spin(s) "
+                    "— open the 🎁 Lootbox page!"
+                )
+            for item_id, count in (promo.get("powerups") or {}).items():
+                if item_id in POWERUPS and count:
+                    account["inventory"][item_id] = (
+                        account["inventory"].get(item_id, 0) + count
+                    )
+                    rewards.append(f"{count}x {POWERUPS[item_id]['name']}")
+            flash(
+                f"🎟️ {code} redeemed! {promo.get('description', '')} "
+                + ("You got: " + ", ".join(rewards) if rewards else "")
+            )
+    return redirect(url_for("index"))
 
 
 @app.post("/pirate-token/redeem")
@@ -2531,7 +3081,7 @@ def poker():
 @login_required
 def poker_create():
     mode = request.form.get("mode", "dealer")
-    if mode not in ("dealer", "pot", "final"):
+    if mode not in ("dealer", "pot", "final", "blackjack"):
         mode = "dealer"
     with state_transaction() as state:
         username, account = current_account(state)
@@ -2631,7 +3181,16 @@ def _poker_action(state, table, username, account, action):
     elif action == "leave":
         require_seated()
         players.remove(username)
-        if phase in ("betting", "deciding") and username in table["bets"]:
+        if table["mode"] == "blackjack" and phase == "betting" \
+                and username in table["bets"]:
+            bet = table["bets"].pop(username)
+            account["balance"] = round(account["balance"] + bet["ante"], 2)
+            table_log(table, f"{username} left — bet refunded")
+        elif table["mode"] == "blackjack" and phase == "playing" \
+                and username in table["bets"]:
+            table["bets"][username]["decided"] = True
+            table_log(table, f"{username} left — hand stands")
+        elif phase in ("betting", "deciding") and username in table["bets"]:
             bet = table["bets"][username]
             if not bet.get("decided"):
                 bet["folded"] = True
@@ -2655,6 +3214,7 @@ def _poker_action(state, table, username, account, action):
                 table["phase"] = "lobby"
         maybe_deal(state, table)
         maybe_showdown(state, table)
+        maybe_finish_blackjack(state, table)
     elif action == "close":
         require_host()
         refund_unsettled(state, table)
@@ -2718,6 +3278,8 @@ def _poker_action(state, table, username, account, action):
             raise PokerError("Pair Plus can't be negative.")
         if ante + pair_plus > account["balance"]:
             raise PokerError("You don't have enough money for that bet.")
+        if table["mode"] == "blackjack":
+            pair_plus = 0
         account["balance"] = round(account["balance"] - ante - pair_plus, 2)
         table["bets"][username] = {
             "ante": ante,
@@ -2745,7 +3307,10 @@ def _poker_action(state, table, username, account, action):
             raise PokerError("Nobody has bet yet.")
         if table["mode"] == "pot" and len(table["bets"]) < 2:
             raise PokerError("Pot mode needs at least 2 bettors to deal.")
-        deal_poker_round(state, table)
+        if table["mode"] == "blackjack":
+            deal_blackjack_round(state, table)
+        else:
+            deal_poker_round(state, table)
     elif action in ("play", "fold"):
         require_seated()
         bet = table["bets"].get(username)
@@ -2765,8 +3330,53 @@ def _poker_action(state, table, username, account, action):
             table_log(table, f"{username} folds")
         bet["decided"] = True
         maybe_showdown(state, table)
+    elif action in ("hit", "stand", "double"):
+        require_seated()
+        bet = table["bets"].get(username)
+        if table["mode"] != "blackjack" or phase != "playing" \
+                or not bet or bet.get("decided"):
+            raise PokerError("Nothing to do right now.")
+        deck = table.setdefault("deck", [])
+        if action == "hit":
+            if deck:
+                bet["hand"].append(deck.pop())
+            bet["actions"] = bet.get("actions", 0) + 1
+            total = hand_value(bet["hand"])
+            table_log(table, f"{username} hits ({total})")
+            if total >= 21:
+                bet["decided"] = True
+        elif action == "stand":
+            bet["decided"] = True
+            table_log(
+                table, f"{username} stands on {hand_value(bet['hand'])}"
+            )
+        else:  # double
+            if bet.get("actions", 0) != 0 or len(bet["hand"]) != 2:
+                raise PokerError("You can only double on your first action.")
+            if account["balance"] < bet["ante"]:
+                raise PokerError("Not enough money to double.")
+            account["balance"] = round(account["balance"] - bet["ante"], 2)
+            bet["play"] = bet["ante"]
+            if deck:
+                bet["hand"].append(deck.pop())
+            bet["actions"] = bet.get("actions", 0) + 1
+            bet["decided"] = True
+            table_log(
+                table,
+                f"{username} doubles ({hand_value(bet['hand'])})",
+            )
+        maybe_finish_blackjack(state, table)
     elif action == "showdown_now":
         require_host()
+        if table["mode"] == "blackjack":
+            if phase != "playing":
+                raise PokerError("No hand in progress.")
+            for name, bet in table["bets"].items():
+                if not bet.get("decided"):
+                    bet["decided"] = True
+                    table_log(table, f"{name} didn't act — auto-stands")
+            settle_blackjack_table(state, table)
+            return
         if phase != "deciding":
             raise PokerError("No hand in progress.")
         for name, bet in table["bets"].items():
@@ -2961,6 +3571,12 @@ def admin():
                     target["vip"] = True
                     target["vip_purchase_date"] = str(date.today())
                     flash(f"VIP granted to {target_name}.")
+            elif action == "toggle_force_win":
+                target["force_win"] = not target.get("force_win")
+                flash(
+                    f"Force Win {'ON' if target['force_win'] else 'OFF'} "
+                    f"for {target_name}."
+                )
             elif action == "revoke_vip":
                 if not target.get("vip"):
                     flash("That player does not have VIP.", "error")

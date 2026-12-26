@@ -102,3 +102,27 @@ players must confirm the all-in warning, then *all* of both players' money
 goes into the pot and the best 3-card hand takes everything (ties split the
 pot). Declining moves no money. Challenge a VIP friend from the Friends
 page or pick the mode when creating a table.
+
+**Blackjack with friends** is a fourth table mode: everyone plays their own
+hand against the dealer at one live table (hit/stand/double, chat included).
+
+**🎁 Lootbox** (`/lootbox`): one spin costs $5,000,000 (or a free spin) and
+can win 1,000 / 5,000 / 13,000 V-Bucks or a random power-up, with a spinning
+reel animation. V-Bucks balance shows on the dashboard.
+
+**🎟️ Promo codes**: redeem on the dashboard, once per account. The big
+editable `PROMO_CODES` section near the top of `app.py` controls them —
+first code is `LAUNCHDAY`, which gives a free lootbox spin. Lootbox cost /
+prizes and the milestone goal are editable right below it.
+
+**🔥 Win streaks** track consecutive wins (best streak saved), shown on the
+dashboard, leaderboard, friends list, and at tables.
+
+**👑 Admin Force Win**: toggle on the admin dashboard (or per-player in the
+Admin Panel). While on, that player wins every game they play — solo
+blackjack, table blackjack, 3 Card Poker, pot mode, and Final Showdown.
+Folding still loses.
+
+**🏆 Launch weekend milestone**: when the community reaches 100 total wins,
+every account automatically gets a free lootbox spin. Progress bar on the
+dashboard and lootbox page.
