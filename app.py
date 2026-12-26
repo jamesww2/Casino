@@ -3211,7 +3211,7 @@ TEMPLATES = {
   <a class="tile" href="{{ url_for('poker') }}"><span class="icon">🃏</span>Card Tables<small>poker + blackjack with friends &amp; bots</small></a>
   <a class="tile" href="{{ url_for('lootbox') }}"><span class="icon">🎁</span>Lootbox<small>win V-Bucks cards</small></a>
   <a class="tile" href="{{ url_for('wheel') }}"><span class="icon">🎡</span>Jackpot Wheel<small>$5,000 spin · $10M+ jackpot</small></a>
-  <a class="tile" href="{{ url_for('slots') }}"><span class="icon">🎰</span>Slots<small>three crowns = jackpot</small></a>
+  <a class="tile" href="{{ url_for('slots') }}"><span class="icon">🎰</span>Slots<small>🎸🎸🎸 = 5000x</small></a>
   <a class="tile" href="{{ url_for('roulette') }}"><span class="icon">🎯</span>Roulette<small>red, black or number</small></a>
   <a class="tile" href="{{ url_for('crash') }}"><span class="icon">📈</span>Crash<small>cash out before it crashes</small></a>
   <a class="tile" href="{{ url_for('scratch') }}"><span class="icon">🎟️</span>Scratch Cards<small>instant gold foil</small></a>
@@ -4424,14 +4424,14 @@ Reset password only</button>
 <div class="card" style="text-align:center">
 <h1>🎰 Slots</h1>
 <p class="muted">Balance: <strong>{{ money(account.balance) }}</strong> ·
-Three 👑 = 100x · three of a kind pays big · two matching pays 2x</p>
+🎸🎸🎸 = 5000x your bet · three of a kind pays big · two matching pays 2x</p>
 <div id="reels" style="font-size:76px;letter-spacing:14px;margin:18px 0">
 🎰🎰🎰</div>
 <p id="slot-result" class="big"></p>
 <form id="slot-form" method="post" action="{{ url_for('slots_spin') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Bet</label>
-<input name="bet" type="number" min="1" value="1000" required>
+<input name="bet" type="number" min="1" value="{{ last_bet or 1000 }}" required>
 <button type="submit">🎰 SPIN</button></form>
 </div>
 <script>
@@ -4457,7 +4457,7 @@ Red/Black pays 2x profit · Green 0 pays 35x · exact number pays 35x</p>
 <form method="post" action="{{ url_for('roulette_spin') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Bet</label>
-<input name="bet" type="number" min="1" value="1000" required>
+<input name="bet" type="number" min="1" value="{{ last_bet or 1000 }}" required>
 <label>Pick</label>
 <select name="pick">
 <option value="red">🔴 Red</option>
@@ -4479,7 +4479,7 @@ The multiplier climbs… cash out before it crashes!</p>
 <form id="crash-form" data-no-ajax="1" method="post" action="{{ url_for('crash_start') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Bet</label>
-<input name="bet" type="number" min="1" value="1000" required>
+<input name="bet" type="number" min="1" value="{{ last_bet or 1000 }}" required>
 <button type="submit" id="crash-btn">📈 START</button></form>
 </div>
 <script>
@@ -4565,7 +4565,7 @@ document.querySelectorAll('.scratch-cell').forEach(cell => {
 {% for key, card_type in scratch_cards.items() %}
 <label style="cursor:pointer;border:1px solid #4a3a10;border-radius:14px;padding:14px;background:#1a1608">
 <input type="radio" name="card_type" value="{{ key }}"
- {{ 'checked' if key == 'bronze' }} style="width:auto">
+ {{ 'checked' if key == (last_card or 'bronze') }} style="width:auto">
 <br><strong>{{ card_type.label }}</strong>
 <br>{{ money(card_type.cost) }}
 <br><small class="muted">top prize {{ money(1000000 * card_type.mult) }}</small>
@@ -4642,7 +4642,7 @@ Pick who wins the showdown — pays 2x profit</p>
 <input type="hidden" name="a" value="{{ matchup[0] }}">
 <input type="hidden" name="b" value="{{ matchup[1] }}">
 <label>Bet</label>
-<input name="bet" type="number" min="1" value="1000" required>
+<input name="bet" type="number" min="1" value="{{ last_bet or 1000 }}" required>
 <div class="row" style="justify-content:center">
 <button name="pick" value="{{ matchup[0] }}" type="submit">
 Bet on {{ matchup[0] }}</button>
@@ -5643,7 +5643,7 @@ def buy_godly():
 
 
 SLOT_SYMBOLS = ["👑", "💀", "🦇", "🖤", "🎸", "⭐", "🍒", "💎"]
-SLOT_PAYOUTS = {"👑": 100, "💎": 50, "🎸": 25, "💀": 15, "🦇": 10,
+SLOT_PAYOUTS = {"🎸": 5000, "👑": 100, "💎": 50, "💀": 15, "🦇": 10,
                 "🖤": 8, "⭐": 5, "🍒": 3}
 SCRATCH_PRIZES = {"👑": 1000000, "💎": 250000, "🎸": 50000,
                   "💀": 10000, "🦇": 5000, "🖤": 2500, "⭐": 1000}
@@ -5680,7 +5680,8 @@ def _game_payout(account, profit):
 def slots():
     with state_transaction() as state:
         _u, account = current_account(state)
-        return render_template("slots.html", account=account)
+        return render_template("slots.html", account=account,
+            last_bet=session.get("last_bet_slots"))
 
 
 @app.post("/slots/spin")
@@ -5693,10 +5694,14 @@ def slots_spin():
             flash("Invalid bet.", "error")
             return redirect(url_for("slots"))
         account["balance"] = round(account["balance"] - bet, 2)
-        reels = [random.choice(SLOT_SYMBOLS) for _ in range(3)]
+        session["last_bet_slots"] = bet
+        if force_win_on(state, username):
+            reels = ["🎸", "🎸", "🎸"]
+        else:
+            reels = [random.choice(SLOT_SYMBOLS) for _ in range(3)]
         if reels[0] == reels[1] == reels[2]:
             mult = SLOT_PAYOUTS[reels[0]]
-            if reels[0] == "👑":
+            if reels[0] == "🎸":
                 bump_stat(state, username, "slots_jackpot")
             profit = _game_payout(account, bet * mult)
             record_result(state, username, "win")
@@ -5721,7 +5726,8 @@ def slots_spin():
 def roulette():
     with state_transaction() as state:
         _u, account = current_account(state)
-        return render_template("roulette.html", account=account)
+        return render_template("roulette.html", account=account,
+            last_bet=session.get("last_bet_roulette"))
 
 
 @app.post("/roulette/spin")
@@ -5736,7 +5742,13 @@ def roulette_spin():
             flash("Invalid bet.", "error")
             return redirect(url_for("roulette"))
         account["balance"] = round(account["balance"] - bet, 2)
-        number = random.randint(0, 36)
+        session["last_bet_roulette"] = bet
+        if force_win_on(state, username):
+            number = {"red": 1, "black": 2, "green": 0}.get(
+                pick, int(pick) if pick.isdigit() else 1
+            )
+        else:
+            number = random.randint(0, 36)
         color = "green" if number == 0 else (
             "red" if number in reds else "black"
         )
@@ -5762,7 +5774,8 @@ def roulette_spin():
 def crash():
     with state_transaction() as state:
         _u, account = current_account(state)
-        return render_template("crash.html", account=account)
+        return render_template("crash.html", account=account,
+            last_bet=session.get("last_bet_crash"))
 
 
 @app.post("/crash/start")
@@ -5774,8 +5787,11 @@ def crash_start():
         if bet <= 0 or bet > account["balance"]:
             return jsonify(ok=False, error="Invalid bet.")
         account["balance"] = round(account["balance"] - bet, 2)
+        session["last_bet_crash"] = bet
         # Crash point: mostly low, sometimes huge.
         crash_at = max(1.01, 0.99 / max(0.001, random.random()))
+        if force_win_on(state, username):
+            crash_at = 1000000000
         state.setdefault("crash_games", {})[username] = {
             "bet": bet, "crash_at": crash_at, "started": time.time(),
         }
@@ -5823,6 +5839,7 @@ def scratch():
         return render_template(
             "scratch.html", account=account, card=None, result="",
             scratch_cards=SCRATCH_CARDS,
+            last_card=session.get("last_scratch_card"),
         )
 
 
@@ -5845,6 +5862,25 @@ def scratch_buy():
         account["balance"] = round(
             account["balance"] - card_type["cost"], 2
         )
+        session["last_scratch_card"] = request.form.get(
+            "card_type", "bronze"
+        )
+        if force_win_on(state, username):
+            card = ["👑"] * 3 + random.choices(
+                list(SCRATCH_PRIZES), k=6
+            )
+            random.shuffle(card)
+            prize = _game_payout(
+                account, 1000000 * card_type["mult"]
+            )
+            account["balance"] = round(account["balance"] + prize, 2)
+            record_result(state, username, "win")
+            return render_template(
+                "scratch.html", account=account, card=card,
+                scratch_cards=SCRATCH_CARDS,
+                last_card=session.get("last_scratch_card"),
+                result=f"👑 FORCE WIN! Three crowns — won {money(prize)}!",
+            )
         # Secret granted winning ticket: next scratch surprises them.
         if account.get("pending_admin_ticket"):
             account["pending_admin_ticket"] = False
@@ -5861,6 +5897,7 @@ def scratch_buy():
             return render_template(
                 "scratch.html", account=account, card=card,
                 scratch_cards=SCRATCH_CARDS,
+                last_card=session.get("last_scratch_card"),
                 result=(
                     "☠️👑 ADMIN TICKET!!! You scratched the winning "
                     f"ticket — YOU ARE NOW AN ADMIN! +{money(prize)}"
@@ -5877,6 +5914,7 @@ def scratch_buy():
             return render_template(
                 "scratch.html", account=account, card=card,
                 scratch_cards=SCRATCH_CARDS,
+                last_card=session.get("last_scratch_card"),
                 result=(
                     "☠️👑 0.000002%!!! THE ADMIN TICKET HIT — "
                     "YOU ARE NOW AN ADMIN!"
@@ -5905,6 +5943,7 @@ def scratch_buy():
         return render_template(
             "scratch.html", account=account, card=card, result=result,
             scratch_cards=SCRATCH_CARDS,
+            last_card=session.get("last_scratch_card"),
         )
 
 
@@ -6061,6 +6100,7 @@ def bot_betting():
         return render_template(
             "bot_betting.html", account=account,
             matchup=matchup, result="",
+            last_bet=session.get("last_bet_bot"),
         )
 
 
@@ -6076,7 +6116,9 @@ def bot_betting_place():
             flash("Invalid bet.", "error")
             return redirect(url_for("bot_betting"))
         account["balance"] = round(account["balance"] - bet, 2)
-        winner = random.choice([a, b])
+        session["last_bet_bot"] = bet
+        winner = pick if force_win_on(state, username) \
+            else random.choice([a, b])
         if pick == winner:
             profit = _game_payout(account, bet * 2)
             account["balance"] = round(
@@ -6091,6 +6133,7 @@ def bot_betting_place():
         return render_template(
             "bot_betting.html", account=account,
             matchup=random.sample(names, 2), result=result,
+            last_bet=session.get("last_bet_bot"),
         )
 
 
