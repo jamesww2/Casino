@@ -517,6 +517,61 @@ BOT_CHAT_LINES = [
 ]
 
 # =====================================================
+# 🖤 PROFILE PICTURES — EDIT THESE!
+# =====================================================
+# Emoji pfps. Band album-art pfps are added automatically from
+# MUSIC_TRACKS below (Tool, Metallica, Sabbath, etc).
+AVATAR_PRESETS = [
+    {"id": "emo-heart", "label": "Emo Heart", "emoji": "🖤",
+     "bg": "linear-gradient(135deg,#1a1a2e,#4a0e2e)"},
+    {"id": "goth-bat", "label": "Goth Bat", "emoji": "🦇",
+     "bg": "linear-gradient(135deg,#0d0d0d,#2d1b4e)"},
+    {"id": "skull", "label": "Skull", "emoji": "💀",
+     "bg": "linear-gradient(135deg,#111,#3a3a3a)"},
+    {"id": "moon", "label": "Dark Moon", "emoji": "🌙",
+     "bg": "linear-gradient(135deg,#0b1026,#1f2a5a)"},
+    {"id": "rose", "label": "Black Rose", "emoji": "🥀",
+     "bg": "linear-gradient(135deg,#1a0505,#5a0e14)"},
+    {"id": "chains", "label": "Chains", "emoji": "⛓️",
+     "bg": "linear-gradient(135deg,#151515,#444)"},
+    {"id": "spiderweb", "label": "Spiderweb", "emoji": "🕸️",
+     "bg": "linear-gradient(135deg,#0a0a12,#26263a)"},
+    {"id": "vampire", "label": "Vampire", "emoji": "🧛",
+     "bg": "linear-gradient(135deg,#12060f,#4a0e2e)"},
+    {"id": "ghost", "label": "Ghost", "emoji": "👻",
+     "bg": "linear-gradient(135deg,#1c1c28,#3d3d55)"},
+    {"id": "crown", "label": "Gold Crown", "emoji": "👑",
+     "bg": "linear-gradient(135deg,#2a1e00,#8a6508)"},
+    {"id": "spade", "label": "Spade", "emoji": "♠️",
+     "bg": "linear-gradient(135deg,#000,#2a2100)"},
+    {"id": "dice", "label": "Dice", "emoji": "🎲",
+     "bg": "linear-gradient(135deg,#141414,#5a4300)"},
+    {"id": "guitar", "label": "Guitar", "emoji": "🎸",
+     "bg": "linear-gradient(135deg,#160b2e,#5a1e8a)"},
+    {"id": "fire", "label": "Fire", "emoji": "🔥",
+     "bg": "linear-gradient(135deg,#2a0a00,#8a2a00)"},
+    {"id": "pirate", "label": "Pirate", "emoji": "🏴‍☠️",
+     "bg": "linear-gradient(135deg,#0d1a1a,#0e4a4a)"},
+    {"id": "star", "label": "Fallen Star", "emoji": "⭐",
+     "bg": "linear-gradient(135deg,#10101e,#6a5a00)"},
+]
+PROFILE_BANNERS = {
+    "black-gold": "linear-gradient(135deg,#000,#2a2100 60%,#8a6508)",
+    "emo-purple": "linear-gradient(135deg,#0d0518,#3a0e5a 60%,#7b2ff7)",
+    "blood-red": "linear-gradient(135deg,#120202,#5a0e14 60%,#a4262c)",
+    "toxic-green": "linear-gradient(135deg,#021202,#0e4a1e 60%,#39ff14)",
+    "midnight-blue": "linear-gradient(135deg,#020612,#0e2a5a 60%,#00a2c2)",
+    "hot-pink": "linear-gradient(135deg,#180212,#5a0e3a 60%,#ff2e88)",
+}
+PROFILE_BIOS = [
+    "here for the jackpot 🎡", "tool > everything",
+    "metallica on repeat 🎸", "emo never dies 🖤",
+    "all in or nothing", "professional folder",
+    "blackjack is my personality", "goth casino gremlin 🦇",
+    "chasing the pirate token 🏴‍☠️", "vip energy only 👑",
+]
+
+# =====================================================
 # 🎸 MUSIC PLAYER — EDIT THE PLAYLIST!
 # =====================================================
 # Add/remove songs here. "src" is an audio file URL — leave it empty
@@ -676,6 +731,11 @@ def default_account(username, password_hash, admin=False, **overrides):
         "friends": [],
         "friend_requests": [],
         "last_seen": 0,
+        "display_name": "",
+        "bio": "",
+        "avatar": "",
+        "banner": "black-gold",
+        "favorite": "",
     }
     account.update(overrides)
     return account
@@ -861,6 +921,18 @@ def ensure_bots(state):
             account["last_seen"] = now - 300 - (i * 37) % 3600
         if account.get("balance", 0) < 1000:
             account["balance"] = random.choice([5000, 10000, 25000])
+        if not account.get("avatar"):
+            presets = all_avatar_presets()
+            seed = sum(ord(ch) for ch in name)
+            account["avatar"] = presets[seed % len(presets)]["id"]
+            account["bio"] = PROFILE_BIOS[seed % len(PROFILE_BIOS)]
+            account["banner"] = list(PROFILE_BANNERS)[
+                seed % len(PROFILE_BANNERS)
+            ]
+            account["favorite"] = random.choice(
+                ["Tool", "Metallica", "Black Sabbath", "Pink Floyd",
+                 "Rush", "Iron Maiden", "Pantera", "Opeth"]
+            )
 
 
 def simulate_bots(state):
@@ -2307,15 +2379,15 @@ BASE = """
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Royal Blackjack Casino{% endblock %}</title>
 <style>
- :root{--bg:#0a2e22;--bg2:#06231a;--gold:#d9a521;--gold2:#ffd76a;
-  --ink:#17211c;--muted:#5b6b62;--card:#ffffff;--line:#e5eae6;
+ :root{--bg:#050505;--bg2:#000000;--gold:#d9a521;--gold2:#ffd76a;
+  --ink:#f5ead2;--muted:#b8a888;--card:#141414;--line:#332a14;
   --radius:16px;--shadow:0 10px 34px rgba(0,0,0,.32)}
  *{box-sizing:border-box}
  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-  background:linear-gradient(180deg,var(--bg) 0%,#0d3d2c 340px,#0a2e22 100%);
+  background:linear-gradient(180deg,#000 0%,#171106 340px,#050505 100%);
   color:#f5f0dc;margin:0;padding-bottom:118px;line-height:1.45}
- a{color:#0f6b4f;font-weight:600}
- header{position:sticky;top:0;z-index:30;background:rgba(6,35,26,.94);
+ a{color:var(--gold2);font-weight:600}
+ header{position:sticky;top:0;z-index:30;background:rgba(0,0,0,.94);
   backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,215,106,.22);
   padding:10px 18px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
  header a{color:var(--gold2);text-decoration:none;font-weight:600;font-size:15px}
@@ -2324,38 +2396,38 @@ BASE = """
  nav{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-left:auto}
  nav form{display:inline;margin:0}
  nav button{padding:7px 13px;font-size:14px}
- #online-counter{background:#123f2e;border:1px solid rgba(255,215,106,.25);
+ #online-counter{background:#1c1608;border:1px solid rgba(255,215,106,.25);
   border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px;color:#eafff3}
  details.more{position:relative}
  details.more summary{color:var(--gold2);font-weight:600;cursor:pointer;
   list-style:none;font-size:15px}
  details.more summary::-webkit-details-marker{display:none}
- details.more .menu{position:absolute;right:0;top:calc(100% + 10px);background:#fff;
+ details.more .menu{position:absolute;right:0;top:calc(100% + 10px);background:#171717;border:1px solid #4a3a10;
   border-radius:14px;box-shadow:var(--shadow);padding:8px;min-width:210px;z-index:40}
  details.more .menu a{display:block;color:var(--ink);padding:10px 12px;
   border-radius:9px;font-weight:600}
- details.more .menu a:hover{background:#eef4ef;color:var(--ink)}
+ details.more .menu a:hover{background:#2a2100;color:var(--gold2)}
  main{max-width:1020px;margin:26px auto;padding:0 16px 56px}
  h1{font-size:30px;margin:0 0 10px;letter-spacing:-.3px}
  h2{font-size:21px;margin:0 0 12px;letter-spacing:-.2px}
  h3{margin:14px 0 8px}
  p{margin:8px 0}
- .card{background:var(--card);color:var(--ink);border-radius:var(--radius);
+ .card{background:linear-gradient(180deg,#1a1a1a,#101010);color:var(--ink);border:1px solid #3a2f12;border-radius:var(--radius);
   padding:22px;margin:16px 0;box-shadow:var(--shadow)}
  .card h2:first-child{margin-top:0}
- .flash{background:#fff3cd;color:#664d03;border-radius:12px;padding:13px 16px;
+ .flash{background:#2a2100;color:#ffd76a;border:1px solid #8a6508;border-radius:12px;padding:13px 16px;
   margin:12px 0;font-weight:600}
- .error{background:#f8d7da;color:#842029}
- input,select,textarea{padding:11px 13px;border:1px solid #c9d2cb;border-radius:10px;
-  margin:4px 0 12px;width:100%;font-size:16px;background:#fbfdfb;color:var(--ink)}
+ .error{background:#2a0505;color:#ff8a8a;border:1px solid #a4262c}
+ input,select,textarea{padding:11px 13px;border:1px solid #4a3a10;border-radius:10px;
+  margin:4px 0 12px;width:100%;font-size:16px;background:#0d0d0d;color:var(--ink)}
  input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:transparent}
- button,.btn{background:linear-gradient(180deg,#e3b02c,var(--gold));color:#fff;border:0;
+ button,.btn{background:linear-gradient(180deg,#ffd76a,var(--gold));color:#1a1200;border:0;
   border-radius:11px;padding:11px 18px;font-weight:700;cursor:pointer;
   text-decoration:none;display:inline-block;font-size:15px;
   box-shadow:0 3px 10px rgba(184,134,11,.35);transition:transform .08s,filter .15s}
  button:hover,.btn:hover{filter:brightness(1.07)}
  button:active,.btn:active{transform:scale(.98)}
- button.secondary{background:#315c4d;box-shadow:none}
+ button.secondary{background:#262626;color:#ffd76a;border:1px solid #8a6508;box-shadow:none}
  button.danger{background:#a4262c;box-shadow:none}
  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
  .hand{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
@@ -2373,7 +2445,7 @@ BASE = """
  label{font-weight:600;font-size:14px}
  .check{width:auto;margin-right:8px}
  /* dashboard */
- .hero{background:linear-gradient(135deg,#0d4a34,#06231a 70%);color:#fff;
+ .hero{background:linear-gradient(135deg,#000,#2a2100 70%);color:#fff;
   border:1px solid rgba(255,215,106,.35)}
  .hero h1{color:#fff}
  .hero .balance{font-size:46px;font-weight:900;letter-spacing:-1px;color:var(--gold2);
@@ -2384,7 +2456,7 @@ BASE = """
  .chip a{color:var(--gold2)}
  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
   gap:12px;margin-top:16px}
- .tile{background:#fff;color:var(--ink);border-radius:14px;padding:18px 14px;
+ .tile{background:#1c1c1c;color:var(--ink);border:1px solid #4a3a10;border-radius:14px;padding:18px 14px;
   text-align:center;text-decoration:none;font-weight:800;font-size:16px;
   box-shadow:0 6px 20px rgba(0,0,0,.25);transition:transform .1s}
  .tile:hover{transform:translateY(-2px);color:var(--ink)}
@@ -2425,9 +2497,9 @@ BASE = """
  #mp-playlist.open{display:block}
  .mp-track{display:flex;gap:10px;padding:8px 10px;border-radius:9px;cursor:pointer;align-items:center}
  .mp-track:hover{background:#1c232b}.mp-track.current{background:#2a2110;color:var(--gold2)}
- .saved-account{display:flex;gap:8px;align-items:center;background:#eef4ef;border-radius:11px;
+ .saved-account{display:flex;gap:8px;align-items:center;background:#1c1c1c;border-radius:11px;
   padding:12px 14px;margin:8px 0;cursor:pointer;font-weight:700}
- .saved-account:hover{background:#dcebe0}
+ .saved-account:hover{background:#2a2100}
  #music-player.hidden{display:none}
  #mp-show{position:fixed;right:14px;bottom:14px;z-index:41;display:none;
   border-radius:50%;width:52px;height:52px;font-size:22px;padding:0;
@@ -2446,6 +2518,7 @@ BASE = """
  <a href="{{ url_for('friends') }}">Friends</a>
  <details class="more"><summary>More ▾</summary>
   <div class="menu">
+   <a href="{{ url_for('profile') }}">🖤 My Profile</a>
    <a href="{{ url_for('wheel') }}">🎡 Jackpot Wheel</a>
    <a href="{{ url_for('vbucks') }}">💠 V-Bucks Cards</a>
    <a href="{{ url_for('shop') }}">⚡ Power-Up Shop</a>
@@ -2855,7 +2928,10 @@ TEMPLATES = {
 {% endblock %}""",
     "dashboard.html": """{% extends "base.html" %}{% block content %}
 <div class="card hero">
- <h1>{% if account.vip %}👑 {{ account.username }}{% else %}{{ account.username }}{% endif %}</h1>
+ <div class="row">{{ avatar_html(account, 64)|safe }}
+ <h1 style="margin:0">{% if account.vip %}👑 {% endif %}{{ account.display_name or account.username }}
+ <a href="{{ url_for('profile') }}" style="font-size:15px">✏️ edit profile</a></h1></div>
+ {% if account.bio %}<p style="color:#e8dcc0">{{ account.bio }}</p>{% endif %}
  <div class="balance" id="live-balance">{{ money(account.balance) }}</div>
  <div class="stat-chips">
   <span class="chip">{{ '👑 VIP' if account.vip else 'Regular member' }}{% if account.admin %} · Admin{% endif %}</span>
@@ -2940,7 +3016,7 @@ cash it in for yourself, or give the {{ money(pirate_token_value) }} to a friend
 <p>Everyone got a free lootbox spin. 🎁 <a href="{{ url_for('lootbox') }}">Open your lootbox</a></p>
 {% else %}
 <p class="big" id="live-milestone">{{ milestone_wins }} / {{ milestone_goal }} community wins</p>
-<div style="background:#ddd;border-radius:10px;height:22px;overflow:hidden">
+<div style="background:#333;border-radius:10px;height:22px;overflow:hidden">
 <div id="live-milestone-bar" style="background:#b8860b;height:22px;width:{{ (100 * milestone_wins / milestone_goal)|round(1) }}%"></div></div>
 <p>When the community hits <strong>{{ milestone_goal }} wins</strong> this launch
 weekend, <strong>everyone gets a free lootbox spin</strong>! Every blackjack
@@ -2999,7 +3075,7 @@ and poker win counts.</p>
 <tbody id="live-leaderboard">
 {% for name, other in leaderboard %}
 <tr><td>{{ loop.index }}</td>
-<td>{% if other.vip %}<span class="vip">👑 {{ name }}</span>{% else %}{{ name }}{% endif %}</td>
+<td>{{ avatar_html(other, 28)|safe }} <a href="{{ url_for('view_profile', username=name) }}">{% if other.vip %}<span class="vip">👑 {{ other.display_name or name }}</span>{% else %}{{ other.display_name or name }}{% endif %}</a></td>
 <td>{{ money(other.balance) }}{% if (other.win_streak or 0) >= 2 %}
  🔥{{ other.win_streak }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 <div class="card"><h2>Change password</h2>
@@ -3072,7 +3148,7 @@ and poker win counts.</p>
 <p>Balance: <strong>{{ money(account.balance) }}</strong>
 {% if account.vip %} · <span class="vip">👑 VIP discount: 75% OFF</span>{% endif %}</p>
 {% for item_id in daily_items %}{% set item = powerups[item_id] %}
-<div class="card" style="box-shadow:none;border:1px solid #ddd">
+<div class="card" style="box-shadow:none;border:1px solid #4a3a10">
  <h3>{{ item.name }}{% if item.vip_only %} — VIP EXCLUSIVE{% endif %}</h3>
  <p>{{ item.description }}</p><p>Price: <strong>{{ money(price(account, item_id)) }}</strong>
  · Owned: {{ account.inventory.get(item_id, 0) }}</p>
@@ -3107,8 +3183,8 @@ and poker win counts.</p>
  .badge.gold{background:#fff3cd}.badge.red{background:#f8d7da}
  .meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:12px 0;font-size:14px}
  .meta b{display:block;font-size:16px}
- .action-group{border-top:1px solid #e3e8e4;padding:12px 0 4px;margin-top:10px}
- .action-group h4{margin:0 0 8px;color:#315c4d;text-transform:uppercase;letter-spacing:1px;font-size:12px}
+ .action-group{border-top:1px solid #332a14;padding:12px 0 4px;margin-top:10px}
+ .action-group h4{margin:0 0 8px;color:#d9a521;text-transform:uppercase;letter-spacing:1px;font-size:12px}
  .action-group .row button{flex:1}
  .action-group input,.action-group select{margin-bottom:8px}
 </style>
@@ -3154,7 +3230,7 @@ tickets, pages and more — and tells you if anything is off.
 Best run while the server is OFF.</span>
 </div>
 {% if server_test %}
-<div style="margin-top:14px;background:#f4f8f5;border-radius:12px;padding:14px 16px">
+<div style="margin-top:14px;background:#1a1608;border-radius:12px;padding:14px 16px">
 <strong>🧪 Last test: {{ server_test.at }} by {{ server_test.by }}</strong>
 {% set problems = server_test.results|selectattr('ok','equalto',false)|list %}
 {% if problems %}
@@ -3543,7 +3619,7 @@ function render(t){
 
   for (const p of t.players) {
     const isMe = p.username === t.me;
-    h += `<div class="card" style="box-shadow:none;border:1px solid #ddd">`;
+    h += `<div class="card" style="box-shadow:none;border:1px solid #4a3a10">`;
     h += `<h3>${p.online ? '🟢' : '⚪'} ${p.vip ? '👑 ' : ''}${esc(p.username)}${isMe ? ' (you)' : ''}${p.is_host ? ' · host' : ''}${p.seated ? '' : ' · left'}${p.win_streak >= 2 ? ' 🔥' + p.win_streak : ''}${p.force_win ? ' 👑 FORCE WIN ON' : ''}</h3>`;
     if (t.mode === 'final') h += `<p>Balance: <strong>${fmt(p.balance)}</strong>${t.phase==='confirm' ? (p.confirmed ? ' · 👑 CONFIRMED ALL IN' : ' · waiting to confirm…') : ''}</p>`;
     if (p.bet) {
@@ -3647,7 +3723,7 @@ function render(t){
       ${t.am_host ? 'Tap Start round when your friend is seated — then BOTH of you tap CONFIRM.' : 'The host taps Start round, then BOTH of you tap CONFIRM.'}</p>`;
   }
 
-  h += '<h3>💬 Table chat</h3><div id="chat-box" style="max-height:220px;overflow-y:auto;border:1px solid #ddd;border-radius:10px;padding:10px;margin-bottom:8px">';
+  h += '<h3>💬 Table chat</h3><div id="chat-box" style="max-height:220px;overflow-y:auto;border:1px solid #4a3a10;border-radius:10px;padding:10px;margin-bottom:8px">';
   if (t.chat && t.chat.length) {
     for (const m of t.chat) h += `<p style="margin:4px 0"><strong>${esc(m.sender)}:</strong> ${esc(m.text)}</p>`;
   } else {
@@ -3965,7 +4041,7 @@ closeBtn.addEventListener('click', () => location.reload());
 </div></form>
 {% if account.admin %}
 <form method="post" action="{{ url_for('ticket_reply', ticket_id=ticket.id) }}"
- style="margin-top:14px;background:#f4f8f5;border-radius:12px;padding:14px">
+ style="margin-top:14px;background:#1a1608;border-radius:12px;padding:14px">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <strong>🛠️ Admin options for {{ ticket.username }}</strong>
 <label>New password (at least 6 characters)</label>
@@ -3982,6 +4058,60 @@ Reset password only</button>
 {% else %}
 <div class="card"><p>No tickets. Peace and quiet.</p></div>
 {% endfor %}
+{% endblock %}""",
+    "profile.html": """{% extends "base.html" %}{% block content %}
+<div class="card" style="padding:0;overflow:hidden">
+ <div style="height:130px;background:{{ banner_css }}"></div>
+ <div style="padding:0 22px 22px">
+  <div style="margin-top:-45px">{{ avatar_html(profile, 96)|safe }}</div>
+  <h1>{% if profile.vip %}👑 {% endif %}{{ profile.display_name or profile.username }}</h1>
+  <p class="muted">@{{ profile.username }} · friend code
+   <strong style="letter-spacing:3px">{{ profile.friend_code }}</strong>
+   · {{ '🟢 online now' if online else last_online }}</p>
+  {% if profile.bio %}<p>{{ profile.bio }}</p>{% endif %}
+  <div class="stat-chips">
+   <span class="chip">💰 {{ money(profile.balance) }}</span>
+   <span class="chip">{{ '👑 VIP' if profile.vip else 'Regular' }}</span>
+   <span class="chip">🔥 {{ profile.win_streak or 0 }} win streak
+    (best {{ profile.best_win_streak or 0 }})</span>
+   {% if profile.favorite %}<span class="chip">🎸 {{ profile.favorite }}</span>{% endif %}
+   <span class="chip">🏴‍☠️ {{ profile.pirate_tokens or 0 }} Pirate Tokens</span>
+  </div>
+ </div>
+</div>
+{% if is_me %}
+<div class="card"><h2>✏️ Customize your profile</h2>
+<form method="post" action="{{ url_for('profile_save') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Display name</label>
+<input name="display_name" maxlength="30" value="{{ profile.display_name }}"
+ placeholder="{{ profile.username }}">
+<label>Bio</label>
+<input name="bio" maxlength="140" value="{{ profile.bio }}"
+ placeholder="emo never dies 🖤">
+<label>Favorite band / song</label>
+<input name="favorite" maxlength="60" value="{{ profile.favorite }}"
+ placeholder="Tool — Lateralus">
+<label>Banner</label>
+<select name="banner">
+{% for key in banners %}
+<option value="{{ key }}" {{ 'selected' if profile.banner == key }}>
+{{ key.replace('-', ' ').title() }}</option>
+{% endfor %}
+</select>
+<label>Profile picture</label>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px;margin:10px 0">
+{% for preset in presets %}
+<label style="text-align:center;cursor:pointer;font-size:12px">
+<input type="radio" name="avatar" value="{{ preset.id }}"
+ {{ 'checked' if profile.avatar == preset.id }} style="width:auto">
+<br>{{ avatar_html({'avatar': preset.id}, 64)|safe }}
+<br>{{ preset.label }}</label>
+{% endfor %}
+</div>
+<button type="submit">Save profile</button>
+</form></div>
+{% endif %}
 {% endblock %}""",
     "wheel.html": """{% extends "base.html" %}{% block content %}
 <style>
@@ -4092,6 +4222,51 @@ spinBtn.addEventListener('click', async()=>{
 {% endblock %}""",
 }
 
+def all_avatar_presets():
+    presets = list(AVATAR_PRESETS)
+    seen = set()
+    for track in MUSIC_TRACKS:
+        key = (track["artist"], track["album"])
+        if key in seen or not track.get("art"):
+            continue
+        seen.add(key)
+        slug = re.sub(r"[^a-z0-9]+", "-",
+                      f"{track['artist']}-{track['album']}".lower()).strip("-")
+        presets.append({
+            "id": f"band-{slug}",
+            "label": f"{track['artist']} — {track['album']}",
+            "img": track["art"],
+        })
+    return presets
+
+
+def avatar_preset(avatar_id):
+    for preset in all_avatar_presets():
+        if preset["id"] == avatar_id:
+            return preset
+    return AVATAR_PRESETS[0]
+
+
+def avatar_html(account, size=40):
+    preset = avatar_preset((account or {}).get("avatar", ""))
+    style = (
+        f"width:{size}px;height:{size}px;border-radius:50%;"
+        "display:inline-flex;align-items:center;justify-content:center;"
+        f"font-size:{int(size * 0.55)}px;flex:none;overflow:hidden;"
+        "border:2px solid #d9a521;vertical-align:middle;"
+    )
+    if preset.get("img"):
+        return (
+            f'<img src="{preset["img"]}" alt="pfp" '
+            f'style="{style}object-fit:cover">'
+        )
+    return (
+        f'<span style="{style}background:{preset.get("bg", "#222")}">'
+        f'{preset.get("emoji", "🖤")}</span>'
+    )
+
+
+app.jinja_env.globals["avatar_html"] = avatar_html
 app.jinja_loader = DictLoader(TEMPLATES)
 
 
@@ -4816,6 +4991,79 @@ def live_stats():
                 for name, other in leaderboard
             ],
         })
+
+
+@app.get("/profile")
+@login_required
+def profile():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        return render_template(
+            "profile.html",
+            account=account,
+            profile=account,
+            is_me=True,
+            presets=all_avatar_presets(),
+            banners=list(PROFILE_BANNERS),
+            banner_css=PROFILE_BANNERS.get(
+                account.get("banner"), PROFILE_BANNERS["black-gold"]
+            ),
+            online=is_online(account),
+            last_online=last_online_text(account),
+        )
+
+
+@app.get("/profile/<username>")
+@login_required
+def view_profile(username):
+    with state_transaction() as state:
+        me, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        target_name = find_username(state, username)
+        if target_name is None:
+            abort(404)
+        target = state["accounts"][target_name]
+        return render_template(
+            "profile.html",
+            account=account,
+            profile=target,
+            is_me=target_name == me,
+            presets=all_avatar_presets(),
+            banners=list(PROFILE_BANNERS),
+            banner_css=PROFILE_BANNERS.get(
+                target.get("banner"), PROFILE_BANNERS["black-gold"]
+            ),
+            online=is_online(target),
+            last_online=last_online_text(target),
+        )
+
+
+@app.post("/profile/save")
+@login_required
+def profile_save():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        account["display_name"] = request.form.get(
+            "display_name", ""
+        ).strip()[:30]
+        account["bio"] = request.form.get("bio", "").strip()[:140]
+        account["favorite"] = request.form.get("favorite", "").strip()[:60]
+        banner = request.form.get("banner", "black-gold")
+        if banner in PROFILE_BANNERS:
+            account["banner"] = banner
+        avatar = request.form.get("avatar", "")
+        if any(p["id"] == avatar for p in all_avatar_presets()):
+            account["avatar"] = avatar
+        flash("🖤 Profile saved.")
+    return redirect(url_for("profile"))
 
 
 @app.get("/wheel")

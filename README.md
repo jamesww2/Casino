@@ -246,3 +246,9 @@ two-tap confirm buttons across live updates.
 Performance: state is cached in memory and saved to the database in the
 background every ~2 seconds; polling endpoints read from cache and big
 pages are gzipped. Requests no longer reload/re-save the whole database.
+
+**Black & gold theme** across the whole site, plus **custom profiles**
+(`/profile`): display name, bio, favorite band, banner themes, and 42
+profile pictures — emo/goth emoji pfps plus album-art pfps from the
+music playlist (Tool, Metallica, Sabbath, etc). Pfps show on the
+dashboard and leaderboard; tap a leaderboard name to view their profile.
