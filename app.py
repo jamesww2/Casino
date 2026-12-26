@@ -446,7 +446,8 @@ BOTS = [
     {"username": "SilentShark", "vip": False, "balance": 31000},
     {"username": "PiratePete", "vip": False, "balance": 25000},
 ]
-# A big crowd of extra bots so the casino feels busy (50+ online).
+# Only around 10 background players total.
+BOT_COUNT = 10
 _BOT_NAME_PARTS = [
     ("Ace", "High"), ("Card", "Shark"), ("Chip", "Chaser"),
     ("Dice", "Roller"), ("Flush", "Finder"), ("Gold", "Rush"),
@@ -469,6 +470,8 @@ _BOT_NAME_PARTS = [
     ("Ice", "Cold"), ("Jolly", "Roger"),
 ]
 for _i, (_first, _second) in enumerate(_BOT_NAME_PARTS):
+    if len(BOTS) >= BOT_COUNT:
+        break
     BOTS.append({
         "username": f"{_first}{_second}",
         "vip": _i % 9 == 0,
@@ -493,6 +496,8 @@ _existing = {spec["username"] for spec in BOTS}
 _i = 0
 for _first in _FIRST_NAMES:
     for _tag in _TAGS:
+        if len(BOTS) >= BOT_COUNT:
+            break
         _name = f"{_first}{_tag}"
         if _name in _existing:
             continue
@@ -503,9 +508,9 @@ for _first in _FIRST_NAMES:
             "balance": 3000 + (_i * 2917) % 120000,
         })
         _i += 1
-        if len(BOTS) >= 564:
+        if len(BOTS) >= BOT_COUNT:
             break
-    if len(BOTS) >= 564:
+    if len(BOTS) >= BOT_COUNT:
         break
 # Players message JamesWW2 if they see "account locked" / need a reset.
 BOT_PASSWORD_RESET_MESSAGES = [
@@ -915,6 +920,22 @@ def wipe_backup_minutes_left(state):
 
 
 def ensure_bots(state):
+    roster = {spec["username"] for spec in BOTS}
+    for name in list(state["accounts"]):
+        account = state["accounts"][name]
+        if account.get("bot") and name not in roster:
+            del state["accounts"][name]
+            state.get("games", {}).pop(name, None)
+            cleanup_user_references(state, name)
+            state["messages"] = [
+                msg for msg in state.get("messages", [])
+                if msg["sender"].lower() != name.lower()
+                and msg["recipient"].lower() != name.lower()
+            ]
+            state["tickets"] = [
+                t for t in state.get("tickets", [])
+                if t["username"].lower() != name.lower()
+            ]
     if state.get("bots_disabled"):
         return
     for spec in BOTS:
@@ -926,20 +947,17 @@ def ensure_bots(state):
             )
             state["accounts"][name] = account
     assign_friend_codes(state)
-    # Keep around 50 players online with natural dips and surges. The
-    # target drifts every few seconds so the counter is always moving.
+    # Keep most of the ~10 background players online, drifting a bit.
     now = time.time()
     bots = [spec["username"] for spec in BOTS]
     if now - float(state.get("bot_online_updated") or 0) > 4:
         state["bot_online_updated"] = now
-        import math
-        wave = math.sin(now / 420) * 6 + math.sin(now / 97) * 3
-        target = int(52 + wave + random.randint(-4, 4))
-        state["bot_online_target"] = max(44, min(62, target))
-    online_count = int(state.get("bot_online_target") or 52)
-    if online_count > 62:
-        online_count = 52
-        state["bot_online_target"] = 52
+        target = random.randint(6, len(bots))
+        state["bot_online_target"] = target
+    online_count = int(state.get("bot_online_target") or 8)
+    if online_count > len(bots):
+        online_count = 8
+        state["bot_online_target"] = 8
     start = int(now // 180) % len(bots)
     for i, name in enumerate(bots):
         account = state["accounts"].get(name)

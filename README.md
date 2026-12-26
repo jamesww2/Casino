@@ -268,3 +268,6 @@ navigation (the "Invalid admin action" bug on panel resets).
 wins, friends, messages, tickets, tables, pool, jackpot), keeping one
 chosen admin. Type WIPE to confirm. **Undo available for 1 hour** —
 after that the backup is deleted and the wipe is permanent.
+
+Background players cut to 10 total (BOT_COUNT in app.py); extras are
+purged automatically, online count drifts around 6-10.
