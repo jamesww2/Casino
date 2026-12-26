@@ -750,6 +750,14 @@ def default_account(username, password_hash, admin=False, **overrides):
         "friend_requests": [],
         "last_seen": 0,
         "godly": False,
+        "xp": 0,
+        "stats": {},
+        "achievements": [],
+        "prestige": 0,
+        "daily_day": 0,
+        "daily_last": "",
+        "frame": "gold",
+        "card_back": "classic",
         "display_name": "",
         "bio": "",
         "avatar": "",
@@ -991,6 +999,18 @@ def simulate_bots(state):
     if now - float(state.get("last_bot_tick") or 0) < 60:
         return
     state["last_bot_tick"] = now
+    if random.random() < 0.7:
+        chat = state.setdefault("global_chat", [])
+        speaker = random.choice([b["username"] for b in BOTS])
+        if speaker in state["accounts"] and not state["accounts"][
+            speaker
+        ].get("banned"):
+            chat.append({
+                "sender": speaker,
+                "text": random.choice(BOT_CHAT_LINES),
+                "ts": now,
+            })
+            state["global_chat"] = chat[-100:]
     online_bots = [
         spec["username"] for spec in BOTS
         if is_online(state["accounts"].get(spec["username"], {}))
@@ -1460,11 +1480,108 @@ def run_server_tests(state):
     return results
 
 
+ACHIEVEMENTS = [
+    ("first_win", "🏆 First Win", "Win any game", 5000,
+     lambda a: a.get("stats", {}).get("wins", 0) >= 1),
+    ("wins_10", "🔥 10 Wins", "Win 10 games", 25000,
+     lambda a: a.get("stats", {}).get("wins", 0) >= 10),
+    ("wins_100", "👑 100 Wins", "Win 100 games", 250000,
+     lambda a: a.get("stats", {}).get("wins", 0) >= 100),
+    ("streak_5", "⚡ 5 Win Streak", "Best streak of 5", 50000,
+     lambda a: int(a.get("best_win_streak") or 0) >= 5),
+    ("streak_10", "💀 10 Win Streak", "Best streak of 10", 500000,
+     lambda a: int(a.get("best_win_streak") or 0) >= 10),
+    ("games_50", "🎲 Regular", "Play 50 games", 20000,
+     lambda a: a.get("stats", {}).get("games", 0) >= 50),
+    ("rich", "💰 Millionaire", "Hold $1,000,000", 100000,
+     lambda a: float(a.get("balance") or 0) >= 1000000),
+    ("billionaire", "✨ Billionaire", "Hold $1,000,000,000", 10000000,
+     lambda a: float(a.get("balance") or 0) >= 1000000000),
+    ("vip", "👑 VIP", "Become VIP", 10000,
+     lambda a: bool(a.get("vip"))),
+    ("godly", "✨ GODLY", "Become GODLY", 1000000,
+     lambda a: bool(a.get("godly"))),
+    ("slots_jackpot", "🎰 Slots Jackpot", "Hit three crowns on slots",
+     500000, lambda a: a.get("stats", {}).get("slots_jackpot", 0) >= 1),
+    ("crash_10x", "📈 Crash King", "Cash out at 10x+ on Crash", 250000,
+     lambda a: a.get("stats", {}).get("crash_10x", 0) >= 1),
+]
+DAILY_REWARDS = [1000, 2500, 5000, 10000, 25000, 50000, 250000]
+PRESTIGE_PRICE = 10000000000  # $10 billion per prestige
+PROFILE_FRAMES = {
+    "gold": "0 0 0 3px #d9a521, 0 0 18px #d9a521",
+    "emo": "0 0 0 3px #7b2ff7, 0 0 18px #7b2ff7",
+    "blood": "0 0 0 3px #a4262c, 0 0 18px #a4262c",
+    "toxic": "0 0 0 3px #39ff14, 0 0 18px #39ff14",
+    "ice": "0 0 0 3px #00d4ff, 0 0 18px #00d4ff",
+    "none": "none",
+}
+CARD_BACKS = ["classic", "black-gold", "emo-purple", "blood-red"]
+
+
+def player_level(account):
+    return int((int(account.get("xp") or 0) / 100) ** 0.5) + 1
+
+
+def award_xp(state, username, amount):
+    account = state["accounts"].get(username)
+    if not account:
+        return
+    before = player_level(account)
+    account["xp"] = int(account.get("xp") or 0) + amount
+    if player_level(account) > before:
+        bonus = player_level(account) * 1000
+        account["balance"] = round(account["balance"] + bonus, 2)
+        state["messages"].append({
+            "sender": "ADMIN", "recipient": username,
+            "message": f"⬆️ LEVEL UP! You are now level "
+                       f"{player_level(account)} (+{money(bonus)} bonus)",
+            "ts": time.time(),
+        })
+
+
+def bump_stat(state, username, key, amount=1):
+    account = state["accounts"].get(username)
+    if not account:
+        return
+    stats = account.setdefault("stats", {})
+    stats[key] = int(stats.get(key) or 0) + amount
+    check_achievements(state, username)
+
+
+def check_achievements(state, username):
+    account = state["accounts"].get(username)
+    if not account:
+        return
+    earned = account.setdefault("achievements", [])
+    for ach_id, name, _desc, reward, test in ACHIEVEMENTS:
+        if ach_id not in earned and test(account):
+            earned.append(ach_id)
+            account["balance"] = round(account["balance"] + reward, 2)
+            state["messages"].append({
+                "sender": "ADMIN", "recipient": username,
+                "message": f"🏆 Achievement unlocked: {name} "
+                           f"(+{money(reward)})",
+                "ts": time.time(),
+            })
+
+
+def payout_boost(account):
+    """Prestige stacks +100% payouts per level."""
+    return 1 + int(account.get("prestige") or 0)
+
+
 def record_result(state, username, outcome):
     """Win streaks: win +1, loss resets, push keeps the streak."""
     account = state["accounts"].get(username)
     if not account:
         return 0
+    bump_stat(state, username, "games")
+    if outcome == "win":
+        bump_stat(state, username, "wins")
+        award_xp(state, username, 25)
+    elif outcome == "loss":
+        award_xp(state, username, 5)
     if outcome == "win":
         state["community_wins"] = int(state.get("community_wins") or 0) + 1
         if (
@@ -1530,7 +1647,8 @@ def settle_game(state, username):
         if forced or dealer_total > 21 or player_total > dealer_total:
             multiplier = 1
             if account.get("godly"):
-                multiplier = GODLY_PAYOUT_MULTIPLIER / WIN_PROFIT_MULTIPLIER
+                multiplier = GODLY_PAYOUT_MULTIPLIER / WIN_PROFIT_MULTIPLIER \
+                * payout_boost(account)
             elif account.get("vip"):
                 multiplier *= 2
             if not account.get("godly"):
@@ -1848,7 +1966,7 @@ def settle_poker_table(state, table):
                 notes.append(f"Ante bonus {money(bonus)} ({bonus_odds}:1)")
             wagered = bet["ante"] + bet.get("play", 0)
             win_mult = (
-                GODLY_PAYOUT_MULTIPLIER
+                GODLY_PAYOUT_MULTIPLIER * payout_boost(account)
                 if account.get("godly") else WIN_PROFIT_MULTIPLIER
             )
             if force_win_on(state, username) and score <= dealer_score \
@@ -1995,7 +2113,8 @@ def settle_blackjack_table(state, table):
         bet["payout"] = 0
         multiplier = 1
         if account.get("godly"):
-            multiplier = GODLY_PAYOUT_MULTIPLIER / WIN_PROFIT_MULTIPLIER
+            multiplier = GODLY_PAYOUT_MULTIPLIER / WIN_PROFIT_MULTIPLIER \
+                * payout_boost(account)
         elif account.get("vip"):
             multiplier *= 2
             if date.today().weekday() == VIP_EVENT_WEEKDAY:
@@ -2507,6 +2626,9 @@ BASE = """
   justify-content:center;font-size:22px;font-weight:800;
   box-shadow:0 4px 12px rgba(0,0,0,.18)}
  .playing-card.red{color:#c1121f}.playing-card.back{background:#7f1d1d;color:var(--gold2)}
+ body.cardback-black-gold .playing-card.back{background:linear-gradient(135deg,#000,#2a2100);color:#ffd76a;border-color:#d9a521}
+ body.cardback-emo-purple .playing-card.back{background:linear-gradient(135deg,#0d0518,#3a0e5a);color:#c77dff;border-color:#7b2ff7}
+ body.cardback-blood-red .playing-card.back{background:linear-gradient(135deg,#120202,#5a0e14);color:#ff8a8a;border-color:#a4262c}
  table{width:100%;border-collapse:collapse}
  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
  th{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.6px}
@@ -2577,7 +2699,7 @@ BASE = """
   box-shadow:0 8px 24px rgba(0,0,0,.45)}
  #mp-show.show{display:block}
  body.music-hidden{padding-bottom:0}
-</style></head><body>
+</style></head><body class="cardback-{{ session.get('card_back', 'classic') }}">
 <header><a class="brand" href="{{ url_for('index') }}">♠ Royal Blackjack Casino</a>
 <nav>
 <span id="online-counter" title="Players online now">🟢 … online</span>
@@ -2590,6 +2712,13 @@ BASE = """
  <details class="more"><summary>More ▾</summary>
   <div class="menu">
    <a href="{{ url_for('profile') }}">🖤 My Profile</a>
+   <a href="{{ url_for('slots') }}">🎰 Slots</a>
+   <a href="{{ url_for('roulette') }}">🎯 Roulette</a>
+   <a href="{{ url_for('crash') }}">📈 Crash</a>
+   <a href="{{ url_for('scratch') }}">🎟️ Scratch Cards</a>
+   <a href="{{ url_for('global_chat') }}">💬 Global Chat</a>
+   <a href="{{ url_for('tournament') }}">🏆 Tournament</a>
+   <a href="{{ url_for('bot_betting') }}">🤖 Bet on Players</a>
    <a href="{{ url_for('wheel') }}">🎡 Jackpot Wheel</a>
    <a href="{{ url_for('vbucks') }}">💠 V-Bucks Cards</a>
    <a href="{{ url_for('shop') }}">⚡ Power-Up Shop</a>
@@ -2842,6 +2971,24 @@ updateLiveStats(); setInterval(updateLiveStats, 2000);
       } catch(e) { console.warn('page script', e); }
     });
   }
+  function confettiBurst(){
+    const colors = ['#ffd76a','#d9a521','#7b2ff7','#fff','#a4262c'];
+    for (let i = 0; i < 90; i++) {
+      const el = document.createElement('div');
+      const size = 6 + Math.random() * 8;
+      el.style.cssText = 'position:fixed;top:-20px;z-index:9999;'
+        + 'pointer-events:none;width:' + size + 'px;height:' + size
+        + 'px;background:' + colors[i % colors.length]
+        + ';left:' + (Math.random() * 100) + 'vw;border-radius:2px;';
+      document.body.appendChild(el);
+      el.animate([
+        {transform: 'translateY(0) rotate(0deg)', opacity: 1},
+        {transform: 'translateY(105vh) rotate('
+          + (360 + Math.random() * 720) + 'deg)', opacity: 0.7},
+      ], {duration: 1800 + Math.random() * 1600,
+          easing: 'cubic-bezier(.2,.7,.3,1)'}).onfinish = () => el.remove();
+    }
+  }
   async function swap(url, options){
     if (navigating) return false;
     navigating = true;
@@ -2874,6 +3021,9 @@ updateLiveStats(); setInterval(updateLiveStats, 2000);
         history.pushState({}, '', finalUrl);
       }
       runPageScripts(main);
+      if (/YOU WIN|BLACKJACK!|JACKPOT|Won \\$[0-9,]{7,}/.test(main.textContent)) {
+        confettiBurst();
+      }
       window.scrollTo(0, keepScroll ? scrollY : 0);
       return true;
     } catch(e) {
@@ -2926,6 +3076,7 @@ updateLiveStats(); setInterval(updateLiveStats, 2000);
       data = new FormData(form);
     }
     if (submitter && submitter.name && !data.has(submitter.name)) {
+      // (action written into form above)
       data.append(submitter.name, submitter.value || '');
     }
     if (submitter) submitter.disabled = true;
@@ -3059,12 +3210,44 @@ TEMPLATES = {
   <a class="tile" href="{{ url_for('poker') }}"><span class="icon">🃏</span>Card Tables<small>poker + blackjack with friends &amp; bots</small></a>
   <a class="tile" href="{{ url_for('lootbox') }}"><span class="icon">🎁</span>Lootbox<small>win V-Bucks cards</small></a>
   <a class="tile" href="{{ url_for('wheel') }}"><span class="icon">🎡</span>Jackpot Wheel<small>$5,000 spin · $10M+ jackpot</small></a>
+  <a class="tile" href="{{ url_for('slots') }}"><span class="icon">🎰</span>Slots<small>three crowns = jackpot</small></a>
+  <a class="tile" href="{{ url_for('roulette') }}"><span class="icon">🎯</span>Roulette<small>red, black or number</small></a>
+  <a class="tile" href="{{ url_for('crash') }}"><span class="icon">📈</span>Crash<small>cash out before it crashes</small></a>
+  <a class="tile" href="{{ url_for('scratch') }}"><span class="icon">🎟️</span>Scratch Cards<small>instant gold foil</small></a>
+  <a class="tile" href="{{ url_for('global_chat') }}"><span class="icon">💬</span>Global Chat<small>everyone's here</small></a>
+  <a class="tile" href="{{ url_for('tournament') }}"><span class="icon">🏆</span>Tournament<small>1-hour profit race</small></a>
   <a class="tile" href="{{ url_for('friends') }}"><span class="icon">👥</span>Friends<small>codes, bots, last online</small></a>
   <a class="tile" href="{{ url_for('shop') }}"><span class="icon">⚡</span>Power-Up Shop<small>daily deals</small></a>
   <a class="tile" href="{{ url_for('messages') }}"><span class="icon">✉️</span>Messages<small>chat with admin</small></a>
  </div>
 </div>
 <div class="dash-grid">
+<div class="card"><h2>⬆️ Level {{ level }} · {{ account.xp or 0 }} XP</h2>
+<p>Win games to earn XP. Leveling up pays a cash bonus.
+{% if account.prestige %} · <strong>🌟 Prestige {{ account.prestige }}</strong>
+(+{{ account.prestige * 100 }}% payouts){% endif %}</p>
+<h3>📅 Daily calendar</h3>
+<div class="row">
+{% for reward in daily_rewards %}
+<span class="chip" style="{{ 'background:#2a2100;border:1px solid #ffd76a' if loop.index0 == account.daily_day % 7 else '' }}">
+Day {{ loop.index }}: {{ money(reward) }}</span>
+{% endfor %}
+</div>
+<form method="post" action="{{ url_for('claim_daily') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit">📅 Claim today's reward</button></form>
+<h3>🏆 Achievements ({{ account.achievements|length }}/{{ achievements|length }})</h3>
+{% for ach in achievements %}
+<p>{{ '✅' if ach[0] in account.achievements else '⬜' }}
+<strong>{{ ach[1] }}</strong> — {{ ach[2] }} · {{ money(ach[3]) }}</p>
+{% endfor %}
+<h3>🌟 Prestige</h3>
+<p>Above GODLY. Each prestige costs {{ money(prestige_price) }} and
+adds +100% to all payouts, forever.</p>
+<form method="post" action="{{ url_for('buy_prestige') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit">🌟 Prestige for {{ money(prestige_price) }}</button>
+</form></div>
 <div class="card" style="border:2px solid #ffd76a">
 <h2>✨ GODLY Rank — {{ money(godly_price) }}</h2>
 {% if account.godly %}
@@ -3539,6 +3722,13 @@ document.querySelectorAll('.confirm-first').forEach(btn => {
 {% endblock %}""",
     "friends.html": """{% extends "base.html" %}{% block content %}
 <div class="card"><h1>👥 Friends</h1>
+<h2>💸 Send money</h2>
+<form method="post" action="{{ url_for('send_money') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Username</label><input name="to" required>
+<label>Amount</label>
+<input name="amount" type="number" min="1" required>
+<button type="submit">💸 Send money</button></form>
 <p>Your friend code is</p>
 <p class="big" style="letter-spacing:6px">{{ account.friend_code }}</p>
 <p class="muted">Give this 4-digit code to a friend so they can add you.
@@ -4226,6 +4416,226 @@ Reset password only</button>
 <div class="card"><p>No tickets. Peace and quiet.</p></div>
 {% endfor %}
 {% endblock %}""",
+
+    "slots.html": """{% extends "base.html" %}{% block content %}
+<div class="card" style="text-align:center">
+<h1>🎰 Slots</h1>
+<p class="muted">Balance: <strong>{{ money(account.balance) }}</strong> ·
+Three 👑 = 100x · three of a kind pays big · two matching pays 2x</p>
+<div id="reels" style="font-size:76px;letter-spacing:14px;margin:18px 0">
+🎰🎰🎰</div>
+<p id="slot-result" class="big"></p>
+<form id="slot-form" method="post" action="{{ url_for('slots_spin') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Bet</label>
+<input name="bet" type="number" min="1" value="1000" required>
+<button type="submit">🎰 SPIN</button></form>
+</div>
+<script>
+document.getElementById('slot-form').addEventListener('submit', e => {
+  const symbols = ['👑','💀','🦇','🖤','🎸','⭐','🍒','💎'];
+  const reels = document.getElementById('reels');
+  let ticks = 0;
+  const spin = setInterval(() => {
+    reels.textContent = [0,1,2].map(() =>
+      symbols[Math.floor(Math.random()*symbols.length)]).join('');
+    if (++ticks > 14) clearInterval(spin);
+  }, 70);
+});
+</script>
+{% endblock %}""",
+    "roulette.html": """{% extends "base.html" %}{% block content %}
+<div class="card" style="text-align:center">
+<h1>🎯 Roulette</h1>
+<p class="muted">Balance: <strong>{{ money(account.balance) }}</strong> ·
+Red/Black pays 2x profit · Green 0 pays 35x · exact number pays 35x</p>
+<div id="wheel" style="font-size:76px;margin:14px 0">🎯</div>
+<p id="roulette-result" class="big"></p>
+<form method="post" action="{{ url_for('roulette_spin') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Bet</label>
+<input name="bet" type="number" min="1" value="1000" required>
+<label>Pick</label>
+<select name="pick">
+<option value="red">🔴 Red</option>
+<option value="black">⚫ Black</option>
+<option value="green">🟢 Green (0)</option>
+{% for n in range(37) %}<option value="{{ n }}">Number {{ n }}</option>{% endfor %}
+</select>
+<button type="submit">🎯 SPIN</button></form>
+</div>
+{% endblock %}""",
+    "crash.html": """{% extends "base.html" %}{% block content %}
+<div class="card" style="text-align:center">
+<h1>📈 Crash</h1>
+<p class="muted">Balance: <strong>{{ money(account.balance) }}</strong> ·
+The multiplier climbs… cash out before it crashes!</p>
+<div id="crash-mult" style="font-size:72px;font-weight:900;color:#ffd76a">
+1.00x</div>
+<p id="crash-result" class="big"></p>
+<form id="crash-form" method="post" action="{{ url_for('crash_start') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Bet</label>
+<input name="bet" type="number" min="1" value="1000" required>
+<button type="submit" id="crash-btn">📈 START</button></form>
+</div>
+<script>
+(function(){
+  const form = document.getElementById('crash-form');
+  const btn = document.getElementById('crash-btn');
+  const multEl = document.getElementById('crash-mult');
+  const resultEl = document.getElementById('crash-result');
+  let running = false, startAt = 0, timer = null;
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const csrf = form.querySelector('[name=csrf_token]').value;
+    if (!running) {
+      const bet = form.querySelector('[name=bet]').value;
+      const r = await fetch('{{ url_for("crash_start") }}', {
+        method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: 'csrf_token=' + encodeURIComponent(csrf)
+          + '&bet=' + encodeURIComponent(bet),
+      });
+      const data = await r.json();
+      if (!data.ok) { resultEl.textContent = data.error; return; }
+      running = true; startAt = Date.now();
+      btn.textContent = '💰 CASH OUT';
+      resultEl.textContent = '';
+      timer = setInterval(() => {
+        const m = Math.exp((Date.now() - startAt) / 4000);
+        multEl.textContent = m.toFixed(2) + 'x';
+        multEl.style.color = m > 5 ? '#ff2e88' : '#ffd76a';
+      }, 50);
+    } else {
+      clearInterval(timer); running = false;
+      btn.textContent = '📈 START';
+      const r = await fetch('{{ url_for("crash_cashout") }}', {
+        method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: 'csrf_token=' + encodeURIComponent(csrf),
+      });
+      const data = await r.json();
+      multEl.textContent = data.multiplier.toFixed(2) + 'x';
+      multEl.style.color = data.crashed ? '#ff4444' : '#39ff14';
+      resultEl.textContent = data.message;
+    }
+  });
+})();
+</script>
+{% endblock %}""",
+    "scratch.html": """{% extends "base.html" %}{% block content %}
+<div class="card" style="text-align:center">
+<h1>🎟️ Scratch Cards</h1>
+<p class="muted">Balance: <strong>{{ money(account.balance) }}</strong> ·
+$1,000 a card · match 3 symbols to win up to $1,000,000</p>
+{% if card %}
+<div style="display:grid;grid-template-columns:repeat(3,90px);gap:12px;
+justify-content:center;margin:18px 0">
+{% for symbol in card %}
+<div class="scratch-cell" style="font-size:52px;background:linear-gradient(135deg,#2a2100,#8a6508);
+border:2px solid #ffd76a;border-radius:14px;padding:16px;cursor:pointer"
+data-symbol="{{ symbol }}">✨</div>
+{% endfor %}
+</div>
+<p class="muted">Tap each square to scratch it off!</p>
+<p id="scratch-result" class="big" style="display:none">{{ result }}</p>
+<script>
+let revealed = 0;
+document.querySelectorAll('.scratch-cell').forEach(cell => {
+  cell.addEventListener('click', () => {
+    if (cell.dataset.done) return;
+    cell.dataset.done = '1';
+    cell.textContent = cell.dataset.symbol;
+    cell.style.background = '#141414';
+    if (++revealed === 9) {
+      document.getElementById('scratch-result').style.display = 'block';
+    }
+  });
+});
+</script>
+{% endif %}
+<form method="post" action="{{ url_for('scratch_buy') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit">🎟️ Buy scratch card — $1,000</button></form>
+</div>
+{% endblock %}""",
+    "global_chat.html": """{% extends "base.html" %}{% block content %}
+<div class="card"><h1>💬 Global Chat</h1>
+<div id="chat-box" style="max-height:55vh;overflow-y:auto">
+{% for msg in chat %}
+<p><a href="{{ url_for('view_profile', username=msg.sender) }}">
+<strong>{{ msg.sender }}</strong></a>: {{ msg.text }}</p>
+{% endfor %}
+</div>
+<form method="post" action="{{ url_for('global_chat_send') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input name="text" maxlength="300" placeholder="Say something…"
+ autocomplete="off" required>
+<button type="submit">Send</button></form>
+</div>
+<script>
+const box = document.getElementById('chat-box');
+box.scrollTop = box.scrollHeight;
+setInterval(async () => {
+  try {
+    const r = await fetch('{{ url_for("global_chat_json") }}',
+      {credentials: 'same-origin'});
+    const data = await r.json();
+    box.innerHTML = data.chat.map(m =>
+      '<p><strong>' + m.sender.replace(/</g,'&lt;') + '</strong>: '
+      + m.text.replace(/</g,'&lt;') + '</p>').join('');
+    box.scrollTop = box.scrollHeight;
+  } catch(e) {}
+}, 3000);
+</script>
+{% endblock %}""",
+    "tournament.html": """{% extends "base.html" %}{% block content %}
+<div class="card"><h1>🏆 Tournament</h1>
+{% if tourney %}
+<p>Prize pool: <strong>{{ money(tourney.prize) }}</strong> ·
+Ends in <strong>{{ minutes_left }} min</strong> ·
+Biggest profit since joining wins it all.</p>
+<table><tr><th>Player</th><th>Profit</th></tr>
+{% for row in standings %}
+<tr><td>{{ row[0] }}</td><td>{{ money(row[1]) }}</td></tr>
+{% endfor %}</table>
+{% else %}
+<p>No tournament running. Start one — 1 hour, biggest profit wins
+the prize pool.</p>
+{% endif %}
+<form method="post" action="{{ url_for('tournament_join') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit">{{ 'Join tournament' if tourney else '🏆 Start tournament' }}</button>
+</form>
+{% if tourney and minutes_left <= 0 %}
+<form method="post" action="{{ url_for('tournament_claim') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit">🏆 Claim prize (winner only)</button></form>
+{% endif %}
+</div>
+{% endblock %}""",
+    "bot_betting.html": """{% extends "base.html" %}{% block content %}
+<div class="card" style="text-align:center">
+<h1>🤖 Bet on Players</h1>
+<p class="muted">Balance: <strong>{{ money(account.balance) }}</strong> ·
+Pick who wins the showdown — pays 2x profit</p>
+<p class="big">{{ matchup[0] }} 🆚 {{ matchup[1] }}</p>
+{% if result %}<p class="big">{{ result }}</p>{% endif %}
+<form method="post" action="{{ url_for('bot_betting_place') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="a" value="{{ matchup[0] }}">
+<input type="hidden" name="b" value="{{ matchup[1] }}">
+<label>Bet</label>
+<input name="bet" type="number" min="1" value="1000" required>
+<div class="row" style="justify-content:center">
+<button name="pick" value="{{ matchup[0] }}" type="submit">
+Bet on {{ matchup[0] }}</button>
+<button name="pick" value="{{ matchup[1] }}" type="submit">
+Bet on {{ matchup[1] }}</button>
+</div></form>
+</div>
+{% endblock %}""",
     "profile.html": """{% extends "base.html" %}{% block content %}
 <div class="card" style="padding:0;overflow:hidden">
  <div style="height:130px;background:{{ banner_css }}"></div>
@@ -4243,6 +4653,8 @@ Reset password only</button>
     (best {{ profile.best_win_streak or 0 }})</span>
    {% if profile.favorite %}<span class="chip">🎸 {{ profile.favorite }}</span>{% endif %}
    <span class="chip">🏴‍☠️ {{ profile.pirate_tokens or 0 }} Pirate Tokens</span>
+   <span class="chip">⬆️ Level {{ level }}{% if profile.prestige %} · 🌟 Prestige {{ profile.prestige }}{% endif %}</span>
+   <span class="chip">🏆 {{ profile.achievements|length }} achievements</span>
   </div>
  </div>
 </div>
@@ -4263,6 +4675,20 @@ Reset password only</button>
 <select name="banner">
 {% for key in banners %}
 <option value="{{ key }}" {{ 'selected' if profile.banner == key }}>
+{{ key.replace('-', ' ').title() }}</option>
+{% endfor %}
+</select>
+<label>Profile frame</label>
+<select name="frame">
+{% for key in frames %}
+<option value="{{ key }}" {{ 'selected' if profile.frame == key }}>
+{{ key.title() }} frame</option>
+{% endfor %}
+</select>
+<label>Card back</label>
+<select name="card_back">
+{% for key in card_backs %}
+<option value="{{ key }}" {{ 'selected' if profile.card_back == key }}>
 {{ key.replace('-', ' ').title() }}</option>
 {% endfor %}
 </select>
@@ -4416,11 +4842,15 @@ def avatar_preset(avatar_id):
 
 def avatar_html(account, size=40):
     preset = avatar_preset((account or {}).get("avatar", ""))
+    frame = PROFILE_FRAMES.get(
+        (account or {}).get("frame", "gold"), PROFILE_FRAMES["gold"]
+    )
     style = (
         f"width:{size}px;height:{size}px;border-radius:50%;"
         "display:inline-flex;align-items:center;justify-content:center;"
         f"font-size:{int(size * 0.55)}px;flex:none;overflow:hidden;"
-        "border:2px solid #d9a521;vertical-align:middle;"
+        f"border:2px solid #d9a521;vertical-align:middle;"
+        f"box-shadow:{frame};"
     )
     if preset.get("img"):
         return (
@@ -4609,6 +5039,9 @@ def login():
                     account["last_login"] = str(date.today())
                     session["username"] = username
                     session["is_admin"] = bool(account.get("admin"))
+                    session["card_back"] = account.get(
+                        "card_back", "classic"
+                    )
                     flash(f"Welcome, {username}!")
                     return redirect(url_for("index"))
     return render_template("login.html")
@@ -4659,6 +5092,10 @@ def index():
                 if name in state["accounts"]
             ],
             godly_price=GODLY_PRICE,
+            level=player_level(account),
+            daily_rewards=DAILY_REWARDS,
+            achievements=ACHIEVEMENTS,
+            prestige_price=PRESTIGE_PRICE,
             community_pool=float(state.get("community_pool") or 0),
             community_max=COMMUNITY_POOL_MAX_PER_PERSON,
             community_claimed=float(
@@ -5189,6 +5626,442 @@ def buy_godly():
     return redirect(url_for("index"))
 
 
+
+SLOT_SYMBOLS = ["👑", "💀", "🦇", "🖤", "🎸", "⭐", "🍒", "💎"]
+SLOT_PAYOUTS = {"👑": 100, "💎": 50, "🎸": 25, "💀": 15, "🦇": 10,
+                "🖤": 8, "⭐": 5, "🍒": 3}
+SCRATCH_PRIZES = {"👑": 1000000, "💎": 250000, "🎸": 50000,
+                  "💀": 10000, "🦇": 5000, "🖤": 2500, "⭐": 1000}
+
+
+def _bet_amount():
+    try:
+        return round(float(request.form.get("bet") or 0), 2)
+    except ValueError:
+        return 0
+
+
+def _game_payout(account, profit):
+    if account.get("godly"):
+        return profit * (GODLY_PAYOUT_MULTIPLIER / WIN_PROFIT_MULTIPLIER) \
+            * payout_boost(account)
+    return profit * payout_boost(account)
+
+
+@app.get("/slots")
+@login_required
+def slots():
+    with state_transaction() as state:
+        _u, account = current_account(state)
+        return render_template("slots.html", account=account)
+
+
+@app.post("/slots/spin")
+@login_required
+def slots_spin():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        bet = _bet_amount()
+        if bet <= 0 or bet > account["balance"]:
+            flash("Invalid bet.", "error")
+            return redirect(url_for("slots"))
+        account["balance"] = round(account["balance"] - bet, 2)
+        reels = [random.choice(SLOT_SYMBOLS) for _ in range(3)]
+        if reels[0] == reels[1] == reels[2]:
+            mult = SLOT_PAYOUTS[reels[0]]
+            if reels[0] == "👑":
+                bump_stat(state, username, "slots_jackpot")
+            profit = _game_payout(account, bet * mult)
+            record_result(state, username, "win")
+            result = f"{''.join(reels)} JACKPOT! Won {money(profit)} profit!"
+        elif len(set(reels)) == 2:
+            profit = _game_payout(account, bet)
+            record_result(state, username, "win")
+            result = f"{''.join(reels)} Two matching! Won {money(profit)} profit!"
+        else:
+            profit = 0
+            record_result(state, username, "loss")
+            result = f"{''.join(reels)} No match — lost {money(bet)}."
+        account["balance"] = round(
+            account["balance"] + bet + profit if profit else account["balance"], 2
+        )
+        flash(result)
+    return redirect(url_for("slots"))
+
+
+@app.get("/roulette")
+@login_required
+def roulette():
+    with state_transaction() as state:
+        _u, account = current_account(state)
+        return render_template("roulette.html", account=account)
+
+
+@app.post("/roulette/spin")
+@login_required
+def roulette_spin():
+    reds = {1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36}
+    with state_transaction() as state:
+        username, account = current_account(state)
+        bet = _bet_amount()
+        pick = request.form.get("pick", "red")
+        if bet <= 0 or bet > account["balance"]:
+            flash("Invalid bet.", "error")
+            return redirect(url_for("roulette"))
+        account["balance"] = round(account["balance"] - bet, 2)
+        number = random.randint(0, 36)
+        color = "green" if number == 0 else (
+            "red" if number in reds else "black"
+        )
+        icon = {"red": "🔴", "black": "⚫", "green": "🟢"}[color]
+        if pick == color and color != "green":
+            profit = _game_payout(account, bet * 2)
+        elif pick == color or pick == str(number):
+            profit = _game_payout(account, bet * 35)
+        else:
+            profit = 0
+        if profit:
+            account["balance"] = round(account["balance"] + bet + profit, 2)
+            record_result(state, username, "win")
+            flash(f"{icon} {number} {color}! Won {money(profit)} profit!")
+        else:
+            record_result(state, username, "loss")
+            flash(f"{icon} {number} {color}. Lost {money(bet)}.")
+    return redirect(url_for("roulette"))
+
+
+@app.get("/crash")
+@login_required
+def crash():
+    with state_transaction() as state:
+        _u, account = current_account(state)
+        return render_template("crash.html", account=account)
+
+
+@app.post("/crash/start")
+@login_required
+def crash_start():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        bet = _bet_amount()
+        if bet <= 0 or bet > account["balance"]:
+            return jsonify(ok=False, error="Invalid bet.")
+        account["balance"] = round(account["balance"] - bet, 2)
+        # Crash point: mostly low, sometimes huge.
+        crash_at = max(1.01, 0.99 / max(0.001, random.random()))
+        state.setdefault("crash_games", {})[username] = {
+            "bet": bet, "crash_at": crash_at, "started": time.time(),
+        }
+        return jsonify(ok=True)
+
+
+@app.post("/crash/cashout")
+@login_required
+def crash_cashout():
+    import math as _math
+    with state_transaction() as state:
+        username, account = current_account(state)
+        game = state.get("crash_games", {}).pop(username, None)
+        if not game:
+            return jsonify(crashed=True, multiplier=1.0,
+                           message="No crash game running.")
+        elapsed = time.time() - game["started"]
+        multiplier = _math.exp(elapsed / 4)
+        if multiplier >= game["crash_at"]:
+            record_result(state, username, "loss")
+            return jsonify(
+                crashed=True, multiplier=game["crash_at"],
+                message=f"💥 CRASHED at {game['crash_at']:.2f}x — "
+                        f"lost {money(game['bet'])}.",
+            )
+        profit = _game_payout(account, game["bet"] * (multiplier - 1))
+        account["balance"] = round(
+            account["balance"] + game["bet"] + profit, 2
+        )
+        if multiplier >= 10:
+            bump_stat(state, username, "crash_10x")
+        record_result(state, username, "win")
+        return jsonify(
+            crashed=False, multiplier=multiplier,
+            message=f"💰 Cashed out at {multiplier:.2f}x — "
+                    f"won {money(profit)} profit!",
+        )
+
+
+@app.get("/scratch")
+@login_required
+def scratch():
+    with state_transaction() as state:
+        _u, account = current_account(state)
+        return render_template(
+            "scratch.html", account=account, card=None, result=""
+        )
+
+
+@app.post("/scratch/buy")
+@login_required
+def scratch_buy():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account["balance"] < 1000:
+            flash("Scratch cards cost $1,000.", "error")
+            return redirect(url_for("scratch"))
+        account["balance"] = round(account["balance"] - 1000, 2)
+        symbols = list(SCRATCH_PRIZES)
+        if random.random() < 0.18:
+            winner = random.choices(
+                symbols, weights=[1, 3, 8, 15, 20, 25, 28]
+            )[0]
+            card = [winner] * 3 + random.choices(symbols, k=6)
+            # ensure no accidental second triple
+            random.shuffle(card)
+            prize = _game_payout(account, SCRATCH_PRIZES[winner])
+            account["balance"] = round(account["balance"] + prize, 2)
+            record_result(state, username, "win")
+            result = f"🎉 Three {winner}! Won {money(prize)}!"
+        else:
+            card = random.choices(symbols, k=9)
+            while any(card.count(s) >= 3 for s in symbols):
+                card = random.choices(symbols, k=9)
+            record_result(state, username, "loss")
+            result = "No match — better luck next card."
+        return render_template(
+            "scratch.html", account=account, card=card, result=result
+        )
+
+
+@app.get("/chat")
+@login_required
+def global_chat():
+    with state_transaction() as state:
+        _u, account = current_account(state)
+        return render_template(
+            "global_chat.html", account=account,
+            chat=state.get("global_chat", [])[-50:],
+        )
+
+
+@app.get("/chat.json")
+@login_required
+def global_chat_json():
+    with state_transaction() as state:
+        return jsonify(chat=state.get("global_chat", [])[-50:])
+
+
+@app.post("/chat/send")
+@login_required
+def global_chat_send():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        text = request.form.get("text", "").strip()[:300]
+        if text and not account.get("banned"):
+            chat = state.setdefault("global_chat", [])
+            chat.append({"sender": username, "text": text,
+                         "ts": time.time()})
+            state["global_chat"] = chat[-100:]
+            award_xp(state, username, 1)
+    return redirect(url_for("global_chat"))
+
+
+@app.post("/send-money")
+@login_required
+def send_money():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        target_name = find_username(
+            state, request.form.get("to", "")
+        )
+        amount = _bet_amount() if request.form.get("bet") else 0
+        try:
+            amount = round(float(request.form.get("amount") or amount), 2)
+        except ValueError:
+            amount = 0
+        if target_name is None or target_name == username:
+            flash("Pick a real player to send money to.", "error")
+        elif amount <= 0 or amount > account["balance"]:
+            flash("Invalid amount.", "error")
+        else:
+            account["balance"] = round(account["balance"] - amount, 2)
+            target = state["accounts"][target_name]
+            target["balance"] = round(target["balance"] + amount, 2)
+            state["messages"].append({
+                "sender": username, "recipient": target_name,
+                "message": f"💸 {username} sent you {money(amount)}!",
+                "ts": time.time(),
+            })
+            flash(f"💸 Sent {money(amount)} to {target_name}.")
+    return redirect(request.referrer or url_for("index"))
+
+
+@app.get("/tournament")
+@login_required
+def tournament():
+    with state_transaction() as state:
+        _u, account = current_account(state)
+        tourney = state.get("tournament")
+        standings = []
+        minutes_left = 0
+        if tourney:
+            minutes_left = int(
+                (tourney["ends"] - time.time()) // 60
+            )
+            for name, start_balance in tourney["players"].items():
+                other = state["accounts"].get(name)
+                if other:
+                    standings.append((
+                        name,
+                        round(other["balance"] - start_balance, 2),
+                    ))
+            standings.sort(key=lambda row: -row[1])
+        return render_template(
+            "tournament.html", account=account, tourney=tourney,
+            standings=standings, minutes_left=minutes_left,
+        )
+
+
+@app.post("/tournament/join")
+@login_required
+def tournament_join():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        tourney = state.get("tournament")
+        if not tourney or tourney["ends"] < time.time():
+            tourney = {
+                "ends": time.time() + 3600,
+                "prize": 1000000,
+                "players": {},
+            }
+            state["tournament"] = tourney
+            flash("🏆 Tournament started! 1 hour, $1,000,000 prize.")
+        if username not in tourney["players"]:
+            tourney["players"][username] = account["balance"]
+            flash("🏆 You're in! Biggest profit wins.")
+        # background players join too
+        for spec in BOTS:
+            bot = state["accounts"].get(spec["username"])
+            if bot and spec["username"] not in tourney["players"]:
+                tourney["players"][spec["username"]] = bot["balance"]
+    return redirect(url_for("tournament"))
+
+
+@app.post("/tournament/claim")
+@login_required
+def tournament_claim():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        tourney = state.get("tournament")
+        if not tourney or tourney["ends"] > time.time():
+            flash("Tournament is still running.", "error")
+            return redirect(url_for("tournament"))
+        standings = []
+        for name, start_balance in tourney["players"].items():
+            other = state["accounts"].get(name)
+            if other:
+                standings.append(
+                    (name, other["balance"] - start_balance)
+                )
+        standings.sort(key=lambda row: -row[1])
+        if standings and standings[0][0] == username:
+            account["balance"] = round(
+                account["balance"] + tourney["prize"], 2
+            )
+            flash(f"🏆 YOU WON THE TOURNAMENT! +{money(tourney['prize'])}")
+            state["tournament"] = None
+        else:
+            winner = standings[0][0] if standings else "nobody"
+            flash(f"Tournament winner was {winner}.", "error")
+    return redirect(url_for("tournament"))
+
+
+@app.get("/bet-on-players")
+@login_required
+def bot_betting():
+    names = [b["username"] for b in BOTS]
+    matchup = random.sample(names, 2)
+    with state_transaction() as state:
+        _u, account = current_account(state)
+        return render_template(
+            "bot_betting.html", account=account,
+            matchup=matchup, result="",
+        )
+
+
+@app.post("/bet-on-players/place")
+@login_required
+def bot_betting_place():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        bet = _bet_amount()
+        pick = request.form.get("pick", "")
+        a, b = request.form.get("a", ""), request.form.get("b", "")
+        if bet <= 0 or bet > account["balance"] or pick not in (a, b):
+            flash("Invalid bet.", "error")
+            return redirect(url_for("bot_betting"))
+        account["balance"] = round(account["balance"] - bet, 2)
+        winner = random.choice([a, b])
+        if pick == winner:
+            profit = _game_payout(account, bet * 2)
+            account["balance"] = round(
+                account["balance"] + bet + profit, 2
+            )
+            record_result(state, username, "win")
+            result = f"🏆 {winner} won! You won {money(profit)} profit!"
+        else:
+            record_result(state, username, "loss")
+            result = f"💀 {winner} won. You lost {money(bet)}."
+        names = [spec["username"] for spec in BOTS]
+        return render_template(
+            "bot_betting.html", account=account,
+            matchup=random.sample(names, 2), result=result,
+        )
+
+
+@app.post("/claim-daily")
+@login_required
+def claim_daily():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        today = str(date.today())
+        if account.get("daily_last") == today:
+            flash("Already claimed today — come back tomorrow.", "error")
+        else:
+            day = int(account.get("daily_day") or 0)
+            reward = DAILY_REWARDS[day % 7]
+            account["balance"] = round(account["balance"] + reward, 2)
+            account["daily_day"] = day + 1
+            account["daily_last"] = today
+            award_xp(state, username, 10)
+            flash(
+                f"📅 Day {day % 7 + 1} reward: +{money(reward)}!"
+            )
+    return redirect(url_for("index"))
+
+
+@app.post("/buy-prestige")
+@login_required
+def buy_prestige():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account["balance"] < PRESTIGE_PRICE:
+            flash(
+                f"Prestige costs {money(PRESTIGE_PRICE)} — you have "
+                f"{money(account['balance'])}.",
+                "error",
+            )
+        else:
+            account["balance"] = round(
+                account["balance"] - PRESTIGE_PRICE, 2
+            )
+            account["prestige"] = int(account.get("prestige") or 0) + 1
+            account["godly"] = True
+            account["vip"] = True
+            flash(
+                f"🌟 PRESTIGE {account['prestige']}! "
+                f"+{account['prestige'] * 100}% payouts forever."
+            )
+    return redirect(url_for("index"))
+
+
 @app.get("/profile")
 @login_required
 def profile():
@@ -5204,10 +6077,13 @@ def profile():
             is_me=True,
             presets=all_avatar_presets(),
             banners=list(PROFILE_BANNERS),
+            frames=list(PROFILE_FRAMES),
+            card_backs=CARD_BACKS,
             banner_css=PROFILE_BANNERS.get(
                 account.get("banner"), PROFILE_BANNERS["black-gold"]
             ),
             online=is_online(account),
+            level=player_level(account),
             last_online=last_online_text(account),
         )
 
@@ -5231,10 +6107,13 @@ def view_profile(username):
             is_me=target_name == me,
             presets=all_avatar_presets(),
             banners=list(PROFILE_BANNERS),
+            frames=list(PROFILE_FRAMES),
+            card_backs=CARD_BACKS,
             banner_css=PROFILE_BANNERS.get(
                 target.get("banner"), PROFILE_BANNERS["black-gold"]
             ),
             online=is_online(target),
+            level=player_level(target),
             last_online=last_online_text(target),
         )
 
@@ -5255,6 +6134,13 @@ def profile_save():
         banner = request.form.get("banner", "black-gold")
         if banner in PROFILE_BANNERS:
             account["banner"] = banner
+        frame = request.form.get("frame", "gold")
+        if frame in PROFILE_FRAMES:
+            account["frame"] = frame
+        card_back = request.form.get("card_back", "classic")
+        if card_back in CARD_BACKS:
+            account["card_back"] = card_back
+            session["card_back"] = card_back
         avatar = request.form.get("avatar", "")
         if any(p["id"] == avatar for p in all_avatar_presets()):
             account["avatar"] = avatar

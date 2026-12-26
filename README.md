@@ -271,3 +271,8 @@ after that the backup is deleted and the wipe is permanent.
 
 Background players cut to 10 total (BOT_COUNT in app.py); extras are
 purged automatically, online count drifts around 6-10.
+
+**Mega update**: Slots, Roulette, Crash, Scratch Cards, Global Chat,
+Tournaments, Bet on Players, send money to friends, Levels/XP,
+Achievements, Daily calendar, Prestige ($10B, +100% payouts each),
+profile frames, card backs, confetti on big wins.
