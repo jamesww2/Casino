@@ -126,3 +126,8 @@ Folding still loses.
 **🏆 Launch weekend milestone**: when the community reaches 100 total wins,
 every account automatically gets a free lootbox spin. Progress bar on the
 dashboard and lootbox page.
+
+The Admin Panel is organized into stat cards (accounts, total money, VIPs,
+community wins, open tables, Pirate Tokens) plus a searchable grid of
+player cards with grouped actions: Money, Power-up, VIP & Force Win,
+Password, and Danger zone.

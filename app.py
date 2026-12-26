@@ -1760,38 +1760,120 @@ and poker win counts.</p>
 <button type="submit">Send</button></form></div>
 {% endblock %}""",
     "admin.html": """{% extends "base.html" %}{% block content %}
-<div class="card"><h1>Admin Panel</h1>
-<table><tr><th>Player</th><th>Balance</th><th>Status</th><th>Actions</th></tr>
-{% for name, other in accounts %}
-<tr><td>{% if other.vip %}<span class="vip">👑 {{ name }}</span>{% else %}{{ name }}{% endif %}</td>
-<td>{{ money(other.balance) }}</td>
-<td>{% if other.admin %}Admin {% endif %}{% if other.vip %}VIP {% endif %}
-{% if other.banned %}Banned {% endif %}{% if other.force_win %}👑ForceWin {% endif %}{% if other.must_reset_password %}Password locked{% endif %}</td>
-<td>
-<form method="post">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input type="hidden" name="username" value="{{ name }}">
-<label>Amount</label><input name="amount" type="number" step="0.01" min="0">
-<label>Power-up</label><select name="item_id">
-{% for item_id, item in powerups.items() %}<option value="{{ item_id }}">{{ item.name }}</option>{% endfor %}
-</select>
-<label>New password (for reset)</label><input name="new_password" type="text">
-<div class="row">
-<button name="action" value="add_money" type="submit">Add money</button>
-<button name="action" value="remove_money" type="submit">Remove money</button>
-<button name="action" value="reset_balance" type="submit">Reset $1,000</button>
-<button name="action" value="give_powerup" type="submit">Give power-up</button>
-<button name="action" value="grant_vip" type="submit">Grant VIP</button>
-<button name="action" value="toggle_force_win" type="submit">Toggle Force Win</button>
-<button name="action" value="revoke_vip" type="submit">Revoke VIP</button>
-<button name="action" value="reset_password" type="submit">Reset password</button>
-{% if name != 'ADMIN' %}
-<button name="action" value="ban" class="danger" type="submit">Ban</button>
-<button name="action" value="unban" class="secondary" type="submit">Unban</button>
-<button name="action" value="delete" class="danger" type="submit">Delete</button>
-{% endif %}
-</div></form></td></tr>
-{% endfor %}</table></div>
+<style>
+ .admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+ .admin-stat{background:#06231a;color:#f5f0dc;border-radius:12px;padding:16px;text-align:center}
+ .admin-stat .num{font-size:26px;font-weight:800;color:#ffd76a}
+ .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px}
+ .player-card{background:#fff;color:#17211c;border-radius:14px;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+ .player-card h2{margin:0 0 4px}
+ .badge{display:inline-block;background:#e8f0ea;border-radius:999px;padding:2px 10px;margin:2px 2px 2px 0;font-size:13px;font-weight:700}
+ .badge.gold{background:#fff3cd}.badge.red{background:#f8d7da}
+ .meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:12px 0;font-size:14px}
+ .meta b{display:block;font-size:16px}
+ .action-group{border-top:1px solid #e3e8e4;padding:12px 0 4px;margin-top:10px}
+ .action-group h4{margin:0 0 8px;color:#315c4d;text-transform:uppercase;letter-spacing:1px;font-size:12px}
+ .action-group .row button{flex:1}
+ .action-group input,.action-group select{margin-bottom:8px}
+</style>
+<div class="card" style="text-align:center">
+<h1 style="margin-bottom:4px">🛠️ Admin Panel</h1>
+<p class="muted">Manage players, money, VIP, Force Win and passwords.</p>
+<div class="admin-stats">
+ <div class="admin-stat"><div class="num">{{ stats.accounts }}</div>Accounts</div>
+ <div class="admin-stat"><div class="num">{{ money(stats.total_balance) }}</div>Total player money</div>
+ <div class="admin-stat"><div class="num">{{ stats.vip_count }}</div>VIP members</div>
+ <div class="admin-stat"><div class="num">{{ stats.community_wins }}/{{ stats.milestone_goal }}</div>Community wins{% if stats.milestone_claimed %} 🏆{% endif %}</div>
+ <div class="admin-stat"><div class="num">{{ stats.open_tables }}</div>Open tables</div>
+ <div class="admin-stat"><div class="num">{{ stats.pirate_tokens }}</div>Pirate Tokens held</div>
+</div>
+<input id="player-search" placeholder="🔍 Search players…" style="max-width:420px;margin:0 auto">
+</div>
+
+<div class="admin-grid" id="player-grid">
+{% for player in players %}
+{% set name = player.name %}{% set other = player.account %}
+<div class="player-card" data-name="{{ name|lower }}">
+ <h2>{% if other.vip %}<span class="vip">👑 {{ name }}</span>{% else %}{{ name }}{% endif %}</h2>
+ <div>
+  {% if other.admin %}<span class="badge gold">Admin</span>{% endif %}
+  {% if other.vip %}<span class="badge gold">VIP</span>{% endif %}
+  {% if other.force_win %}<span class="badge gold">👑 Force Win ON</span>{% endif %}
+  {% if other.banned %}<span class="badge red">Banned</span>{% endif %}
+  {% if other.must_reset_password %}<span class="badge red">Password locked</span>{% endif %}
+  <span class="badge">{{ '🟢 online now' if player.online else player.last_online }}</span>
+ </div>
+ <p class="big" style="margin:10px 0 0">{{ money(other.balance) }}</p>
+ <div class="meta">
+  <span>Friend code<b style="letter-spacing:2px">{{ other.friend_code }}</b></span>
+  <span>🔥 Win streak<b>{{ other.win_streak or 0 }} (best {{ other.best_win_streak or 0 }})</b></span>
+  <span>💠 V-Bucks<b>{{ "{:,}".format(other.vbucks or 0) }}</b></span>
+  <span>🏴‍☠️ Pirate Tokens<b>{{ other.pirate_tokens or 0 }}</b></span>
+  <span>🎁 Free lootboxes<b>{{ other.free_lootboxes or 0 }}</b></span>
+  <span>👥 Friends<b>{{ other.friends|length }}</b></span>
+ </div>
+ <form method="post">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <input type="hidden" name="username" value="{{ name }}">
+
+ <div class="action-group"><h4>💰 Money</h4>
+ <input name="amount" type="number" step="0.01" min="0" placeholder="Amount $">
+ <div class="row">
+ <button name="action" value="add_money" type="submit">Add</button>
+ <button name="action" value="remove_money" class="secondary" type="submit">Remove</button>
+ <button name="action" value="reset_balance" class="secondary" type="submit">Reset $1,000</button>
+ </div></div>
+
+ <div class="action-group"><h4>⚡ Power-up</h4>
+ <select name="item_id">
+ {% for item_id, item in powerups.items() %}<option value="{{ item_id }}">{{ item.name }}</option>{% endfor %}
+ </select>
+ <div class="row"><button name="action" value="give_powerup" type="submit">Give power-up (amount = count)</button></div></div>
+
+ <div class="action-group"><h4>👑 VIP &amp; Force Win</h4>
+ <div class="row">
+ <button name="action" value="grant_vip" type="submit">Grant VIP</button>
+ <button name="action" value="revoke_vip" class="secondary" type="submit">Revoke VIP</button>
+ <button name="action" value="toggle_force_win" type="submit">Force Win: {{ 'ON' if other.force_win else 'OFF' }}</button>
+ </div></div>
+
+ <div class="action-group"><h4>🔑 Password</h4>
+ <input name="new_password" type="text" placeholder="New password">
+ <div class="row"><button name="action" value="reset_password" type="submit">Reset password</button></div></div>
+
+ {% if name != 'ADMIN' %}
+ <div class="action-group"><h4>⚠️ Danger zone</h4>
+ <div class="row">
+ {% if other.banned %}
+ <button name="action" value="unban" class="secondary" type="submit">Unban</button>
+ {% else %}
+ <button name="action" value="ban" class="danger" type="submit">Ban</button>
+ {% endif %}
+ <button name="action" value="delete" class="danger confirm-first" type="submit">Delete account</button>
+ </div></div>
+ {% endif %}
+ </form>
+</div>
+{% endfor %}
+</div>
+<script>
+document.getElementById('player-search').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.player-card').forEach(card => {
+    card.style.display = card.dataset.name.includes(q) ? '' : 'none';
+  });
+});
+document.querySelectorAll('.confirm-first').forEach(btn => {
+  btn.addEventListener('click', e => {
+    if (!btn.dataset.armed) {
+      e.preventDefault();
+      btn.dataset.armed = '1';
+      btn.textContent = '⚠️ Tap again to delete';
+      setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Delete account'; }, 4000);
+    }
+  });
+});
+</script>
 {% endblock %}""",
     "friends.html": """{% extends "base.html" %}{% block content %}
 <div class="card"><h1>👥 Friends</h1>
@@ -3616,10 +3698,36 @@ def admin():
                 flash("Invalid admin action.", "error")
             return redirect(url_for("admin"))
 
+        players = [
+            {
+                "name": name,
+                "account": other,
+                "online": is_online(other),
+                "last_online": last_online_text(other),
+            }
+            for name, other in sorted(state["accounts"].items())
+        ]
+        stats = {
+            "accounts": len(players),
+            "total_balance": round(
+                sum(p["account"].get("balance", 0) for p in players), 2
+            ),
+            "vip_count": sum(
+                1 for p in players if p["account"].get("vip")
+            ),
+            "community_wins": int(state.get("community_wins") or 0),
+            "milestone_goal": COMMUNITY_MILESTONE_WINS,
+            "milestone_claimed": bool(state.get("milestone_claimed")),
+            "open_tables": len(state.get("tables", {})),
+            "pirate_tokens": sum(
+                int(p["account"].get("pirate_tokens") or 0) for p in players
+            ),
+        }
         return render_template(
             "admin.html",
             account=account,
-            accounts=sorted(state["accounts"].items()),
+            players=players,
+            stats=stats,
             powerups=POWERUPS,
         )
 
