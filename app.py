@@ -1031,6 +1031,109 @@ def materialize_jackpot(state):
     return state["jackpot_amount"]
 
 
+def run_server_tests(state):
+    """Admin self-test: check everything, report anything that's off."""
+    results = []
+
+    def add(name, ok, detail):
+        results.append({"name": name, "ok": bool(ok), "detail": detail})
+
+    accounts = state.get("accounts", {})
+    server_online = bool(state.get("server_online", True))
+
+    add("Accounts loaded", len(accounts) > 0,
+        f"{len(accounts)} accounts in the database")
+    add("Main ADMIN account", "ADMIN" in accounts
+        and accounts["ADMIN"].get("admin"),
+        "ADMIN exists and is admin" if "ADMIN" in accounts
+        else "ADMIN account is MISSING")
+    admins = [n for n, a in accounts.items() if a.get("admin")]
+    add("Admins", len(admins) >= 1,
+        f"{len(admins)} admin(s): {', '.join(admins[:6])}")
+
+    codes = [a.get("friend_code") for a in accounts.values()]
+    dupes = sorted({c for c in codes if codes.count(c) > 1})
+    add("Friend codes unique", not dupes,
+        "all unique" if not dupes else f"DUPLICATE codes: {dupes}")
+    add("Friend codes present", all(codes),
+        "every account has a code" if all(codes)
+        else "some accounts are MISSING friend codes")
+
+    bad_balances = [n for n, a in accounts.items()
+                    if not isinstance(a.get("balance"), (int, float))
+                    or a["balance"] != a["balance"]]
+    add("Balances valid", not bad_balances,
+        "all balances are real numbers" if not bad_balances
+        else f"BROKEN balances: {bad_balances[:6]}")
+    total_money = sum(a.get("balance", 0) for a in accounts.values()
+                      if isinstance(a.get("balance"), (int, float)))
+    add("Total player money", True, money(total_money))
+
+    bots = [n for n, a in accounts.items() if a.get("bot")]
+    bots_online = sum(1 for n in bots if is_online(accounts[n]))
+    add("AI bots", len(bots) >= 50,
+        f"{len(bots)} bots, {bots_online} online right now"
+        + ("" if len(bots) >= 50 else " — fewer than expected!"))
+
+    tables = state.get("tables", {})
+    stuck_bets = []
+    ghost_players = []
+    for table in tables.values():
+        for player in table.get("players", []):
+            if player["username"] not in accounts:
+                ghost_players.append(player["username"])
+            if not server_online and (
+                    player.get("ante") or player.get("pair_plus")
+                    or player.get("play_bet")):
+                stuck_bets.append(player["username"])
+    add("Card tables", not ghost_players,
+        f"{len(tables)} open table(s)"
+        + (f" — GHOST players: {ghost_players[:6]}" if ghost_players
+           else ", all players real"))
+    if not server_online:
+        add("Shutdown refunds", not stuck_bets,
+            "no unsettled bets — everyone was refunded"
+            if not stuck_bets
+            else f"UNREFUNDED bets still on tables: {stuck_bets[:6]}")
+        solo_stuck = [n for n, a in accounts.items()
+                      if (a.get("blackjack") or {}).get("phase") == "player"]
+        add("Solo blackjack shutdown", not solo_stuck,
+            "no solo hands stuck mid-game" if not solo_stuck
+            else f"STUCK solo hands: {solo_stuck[:6]}")
+
+    jackpot = current_jackpot(state)
+    add("Jackpot wheel", jackpot >= 0,
+        f"jackpot at {money(jackpot)}, growing "
+        f"{money(JACKPOT_GROWTH_PER_SECOND)}/sec")
+
+    tickets = state.get("tickets", [])
+    open_tickets = sum(1 for t in tickets if t.get("status") == "open")
+    add("Support tickets", True,
+        f"{len(tickets)} ticket(s), {open_tickets} open")
+
+    add("Promo codes", len(PROMO_CODES) > 0,
+        f"{len(PROMO_CODES)} code(s) configured: "
+        + ", ".join(PROMO_CODES))
+    add("Lootbox", LOOTBOX_COST > 0 and bool(LOOTBOX_PRIZES),
+        f"spin {money(LOOTBOX_COST)}, {len(LOOTBOX_PRIZES)} prize types")
+    add("Music player", len(MUSIC_TRACKS) > 0,
+        f"{len(MUSIC_TRACKS)} tracks loaded")
+    add("Community milestone", True,
+        f"{state.get('community_wins', 0)}/{COMMUNITY_MILESTONE_WINS} wins"
+        + (" — claimed" if state.get("milestone_claimed") else ""))
+    add("Server status", True,
+        "ONLINE — players can play" if server_online
+        else "OFF — players see the down screen, admin bypasses")
+    required_routes = {"index", "blackjack", "poker", "lootbox", "wheel",
+                       "friends", "admin", "tickets", "login", "register"}
+    have_routes = {rule.endpoint for rule in app.url_map.iter_rules()}
+    missing = sorted(required_routes - have_routes)
+    add("Pages/routes", not missing,
+        "all main pages exist" if not missing
+        else f"MISSING pages: {missing}")
+    return results
+
+
 def record_result(state, username, outcome):
     """Win streaks: win +1, loss resets, push keeps the streak."""
     account = state["accounts"].get(username)
@@ -2695,7 +2798,29 @@ and poker win counts.</p>
 <button name="action" value="server_message" class="secondary" type="submit">Save down message</button>
 <button name="action" value="server_toggle" class="{{ 'danger confirm-first' if stats.server_online else '' }}" type="submit">
 {{ '🔴 Turn server OFF' if stats.server_online else '🟢 Turn server ON' }}</button>
-</div></div>
+</div>
+<div style="margin-top:14px">
+<button type="submit" formaction="{{ url_for('admin_server_test') }}">🧪 Run server test</button>
+<span class="muted">Checks accounts, bots, tables, refunds, jackpot,
+tickets, pages and more — and tells you if anything is off.
+Best run while the server is OFF.</span>
+</div>
+{% if server_test %}
+<div style="margin-top:14px;background:#f4f8f5;border-radius:12px;padding:14px 16px">
+<strong>🧪 Last test: {{ server_test.at }} by {{ server_test.by }}</strong>
+{% set problems = server_test.results|selectattr('ok','equalto',false)|list %}
+{% if problems %}
+<p style="color:#a4262c"><strong>⚠️ {{ problems|length }} problem(s) found:</strong></p>
+{% else %}
+<p style="color:#0f6b4f"><strong>✅ All {{ server_test.results|length }} checks passed.</strong></p>
+{% endif %}
+{% for r in server_test.results %}
+<p style="margin:5px 0">{{ '✅' if r.ok else '❌' }}
+<strong>{{ r.name }}:</strong> {{ r.detail }}</p>
+{% endfor %}
+</div>
+{% endif %}
+</div>
 <div class="action-group"><h4>🏆 Community milestone</h4>
 <div class="row">
 <button name="action" value="milestone_add_win" class="secondary" type="submit">+1 community win</button>
@@ -5235,6 +5360,37 @@ def ticket_reply(ticket_id):
     return redirect(url_for("tickets"))
 
 
+@app.post("/admin/server-test")
+@login_required
+def admin_server_test():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None or not account.get("admin"):
+            abort(403)
+        results = run_server_tests(state)
+        state["server_test"] = {
+            "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "by": username,
+            "results": results,
+        }
+        problems = [r for r in results if not r["ok"]]
+        if problems:
+            flash(
+                "⚠️ Server test found "
+                f"{len(problems)} problem(s): "
+                + "; ".join(
+                    f"{r['name']} — {r['detail']}" for r in problems
+                ),
+                "error",
+            )
+        else:
+            flash(
+                f"✅ Server test passed — all {len(results)} checks OK. "
+                "Everything looks good."
+            )
+    return redirect(url_for("admin") + "#server-settings")
+
+
 @app.route("/admin", methods=["GET", "POST"])
 @login_required
 def admin():
@@ -5507,6 +5663,7 @@ def admin():
             players=players,
             stats=stats,
             powerups=POWERUPS,
+            server_test=state.get("server_test"),
         )
 
 

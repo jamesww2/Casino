@@ -205,3 +205,8 @@ $10,000,000 and grows every second plus every spin cost. Extremely rigged
 (0.001% jackpot chance, small consolation prizes) — but Force Win
 guarantees the jackpot, which then clears to $0 and climbs again. Bots spin too, with a 0.0000001% jackpot chance per spin. Admins can
 set the jackpot amount from Global tools.
+
+**🧪 Server test**: Admin Panel → Server settings → Run server test.
+Checks accounts, admins, friend codes, balances, bots, tables, shutdown
+refunds, jackpot, tickets, promo/lootbox/music config, milestone, server
+status and pages. Reports ✅ all OK or ❌ exactly what's off.
