@@ -5897,19 +5897,6 @@ def admin():
                     target["password"] = hash_password(new_password)
                     target["must_reset_password"] = False
                     flash(f"Password reset for {target_name}.")
-                    if target.get("bot") and \
-                            "JamesWW2" in state["accounts"]:
-                        state.setdefault("messages", []).append({
-                            "sender": target_name,
-                            "recipient": "JamesWW2",
-                            "message": random.choice([
-                                "thank you!! I'm back in 🙏",
-                                "you're a lifesaver, thanks JamesWW2",
-                                "YES it works now, thank you!!",
-                            ]),
-                            "read": False,
-                            "date": str(date.today()),
-                        })
             elif action == "ban" and target_name != "ADMIN":
                 target["banned"] = True
                 if target.get("bot"):

@@ -230,3 +230,6 @@ asking for a password reset.
 Account-locked players open a support ticket instead of messaging;
 admins get a password-reset option inside the ticket (reset + close, or
 reset only), and the player thanks them in the ticket.
+
+Account-locked / password-reset help is support-ticket only — players
+never message JamesWW2 about it.
