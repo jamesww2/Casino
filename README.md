@@ -84,3 +84,21 @@ rounds, and can force-deal/showdown if someone goes AFK (undecided players
 auto-fold). Tables idle for 6+ hours are cleaned up with unsettled bets
 refunded. Hand rankings: straight flush > three of a kind > straight >
 flush > pair > high card; A-2-3 is the lowest straight.
+
+Tables have a live chat box so friends can talk while they play.
+
+## Pirate Token
+
+Winning a game (blackjack or a 3 Card Poker round you profit on) has a
+**5% chance** to drop a 🏴‍☠️ **Pirate Token** (the Fortnite Pirate Shop
+Token). Tokens are shown on your dashboard with the token picture. Cash one
+in for **$50,000** for yourself, or give the $50,000 to a friend — they get
+the money and a message telling them.
+
+Friends list shows **last online** (online now / Xm / Xh / Xd ago).
+
+**👑 Final Showdown** — a third table mode for VIP friends: 1v1, both
+players must confirm the all-in warning, then *all* of both players' money
+goes into the pot and the best 3-card hand takes everything (ties split the
+pot). Declining moves no money. Challenge a VIP friend from the Friends
+page or pick the mode when creating a table.

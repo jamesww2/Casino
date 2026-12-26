@@ -64,6 +64,231 @@ VIP_DAILY_REFUND_CAP = 5000
 VIP_EVENT_WEEKDAY = 5  # Saturday
 VIP_EVENT_MULTIPLIER = 3
 
+# Pirate Token (Fortnite Pirate Shop Token): 5% drop chance on a win.
+# Redeem one for $50,000 for yourself or give the $50,000 to a friend.
+PIRATE_TOKEN_CHANCE = 0.05
+PIRATE_TOKEN_VALUE = 50000
+PIRATE_TOKEN_IMAGE = (
+    "data:image/webp;base64,"
+    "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"
+    "uzRyOrk5vu07xzqK20MwBagAAAAAAA=="
+)
+
 POWERUPS = {
     "double_profit": {
         "name": "Double Profit",
@@ -170,6 +395,7 @@ def default_account(username, password_hash, admin=False, **overrides):
         "vip_daily_save_date": "",
         "must_reset_password": False,
         "friend_code": "",
+        "pirate_tokens": 0,
         "friends": [],
         "friend_requests": [],
         "last_seen": 0,
@@ -445,6 +671,15 @@ def apply_vip_loss_refund(account, bet, notes):
     notes.append(f"VIP loss protection: {money(refund)} refunded!")
 
 
+def maybe_award_pirate_token(state, username):
+    """5% chance to drop a Pirate Token on a win. Returns True if dropped."""
+    account = state["accounts"].get(username)
+    if account and random.random() < PIRATE_TOKEN_CHANCE:
+        account["pirate_tokens"] = int(account.get("pirate_tokens") or 0) + 1
+        return True
+    return False
+
+
 def settle_game(state, username):
     """Dealer plays (unless frozen) and the hand is paid out."""
     account = state["accounts"][username]
@@ -476,6 +711,11 @@ def settle_game(state, username):
             is_blackjack = len(game["player"]) == 2 and player_total == 21
             profit = bet * (1.5 if is_blackjack else 1) * multiplier
             account["balance"] += bet + profit
+            if maybe_award_pirate_token(state, username):
+                notes.append(
+                    "🏴‍☠️ PIRATE TOKEN dropped! Cash it in on your "
+                    "dashboard for $50,000 — or give the $50,000 to a friend."
+                )
             game["result"] = (
                 f"{'BLACKJACK! ' if is_blackjack else ''}YOU WIN! "
                 f"Profit: {money(profit)}"
@@ -564,6 +804,21 @@ def find_by_friend_code(state, code):
 
 def is_online(account):
     return time.time() - float(account.get("last_seen") or 0) < 90
+
+
+def last_online_text(account):
+    seen = float(account.get("last_seen") or 0)
+    if not seen:
+        return "never seen online"
+    ago = time.time() - seen
+    if ago < 90:
+        return "online now"
+    if ago < 3600:
+        return f"last online {max(1, int(ago // 60))}m ago"
+    if ago < 86400:
+        return f"last online {int(ago // 3600)}h ago"
+    days = int(ago // 86400)
+    return f"last online {days}d ago"
 
 
 def rank_value(rank):
@@ -785,6 +1040,17 @@ def settle_poker_table(state, table):
                 + ", ".join(winners)
                 + f" won {money(pot)} with {bets[winners[0]]['hand_name']}",
             )
+    for username, bet in bets.items():
+        wagered = bet.get("ante", 0) + bet.get("pair_plus", 0) + bet.get("play", 0)
+        if bet.get("payout", 0) > wagered and maybe_award_pirate_token(
+            state, username
+        ):
+            bet["result"] = (
+                bet.get("result", "")
+                + " 🏴‍☠️ PIRATE TOKEN dropped! Cash it in on your "
+                "dashboard for $50,000 — or give it to a friend."
+            )
+            table_log(table, f"🏴‍☠️ {username} got a PIRATE TOKEN!")
     table["phase"] = "showdown"
     table["updated"] = time.time()
 
@@ -806,8 +1072,11 @@ def new_poker_table(state, host, mode, invited):
         "round": 0,
         "created": time.time(),
         "updated": time.time(),
+        "chat": [],
+        "confirmations": [],
         "log": [f"{host} created a "
-                + ("vs Dealer" if mode == "dealer" else "winner-takes-the-pot")
+                + {"dealer": "vs Dealer", "pot": "winner-takes-the-pot",
+                   "final": "👑 FINAL SHOWDOWN"}.get(mode, mode)
                 + " table"],
     }
     state["tables"][table_id] = table
@@ -881,6 +1150,8 @@ def table_view(state, table, me):
             "online": is_online(account),
             "is_host": username == table["host"],
             "seated": username in table["players"],
+            "balance": account.get("balance", 0),
+            "confirmed": username in table.get("confirmations", []),
             "bet": bet_view,
         })
     my_account = state["accounts"].get(me, {})
@@ -904,6 +1175,8 @@ def table_view(state, table, me):
         "dealer_hand": table.get("dealer_hand") if showdown else None,
         "dealer_hand_name": table.get("dealer_hand_name", "") if showdown else "",
         "log": table.get("log", [])[-12:],
+        "chat": table.get("chat", [])[-50:],
+        "confirmations": table.get("confirmations", []),
         "me": me,
         "my_balance": my_account.get("balance", 0),
         "am_seated": me in table["players"],
@@ -1047,6 +1320,33 @@ TEMPLATES = {
   <a class="btn" href="{{ url_for('messages') }}">Messages</a>
  </div>
 </div>
+<div class="card"><h2>🏴‍☠️ Pirate Token</h2>
+<div class="row">
+<img src="{{ pirate_token_image }}" alt="Fortnite Pirate Shop Token"
+ width="110" height="110" style="border-radius:12px">
+<div>
+<p class="big">{{ account.pirate_tokens or 0 }} token{{ 's' if (account.pirate_tokens or 0) != 1 }}</p>
+<p>Win any game (blackjack or 3 Card Poker) for a <strong>5% chance</strong>
+to get a Pirate Token. Each token is worth <strong>{{ money(pirate_token_value) }}</strong> —
+cash it in for yourself, or give the {{ money(pirate_token_value) }} to a friend.</p>
+{% if (account.pirate_tokens or 0) > 0 %}
+<form method="post" action="{{ url_for('pirate_token_redeem') }}" style="display:inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="target" value="self">
+<button type="submit">Cash in: +{{ money(pirate_token_value) }} for me</button></form>
+{% if friends %}
+<form method="post" action="{{ url_for('pirate_token_redeem') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Or give {{ money(pirate_token_value) }} to a friend</label>
+<select name="target">
+{% for friend in friends %}<option value="{{ friend }}">{{ friend }}</option>{% endfor %}
+</select>
+<button type="submit">Give to friend</button></form>
+{% else %}
+<p class="muted">Add a friend with their 4-digit code to give them the money instead.</p>
+{% endif %}
+{% endif %}
+</div></div></div>
 <div class="card"><h2>Your power-ups</h2>
 <table><tr><th>Power-up</th><th>Owned</th><th>What it does</th></tr>
 {% for item_id, item in powerups.items() %}
@@ -1228,7 +1528,7 @@ You add them with their code:</p>
 <div class="card"><h2>🃏 Table invites</h2>
 {% for table in invites %}
 <div class="row"><span><strong>{{ table.host }}</strong> invited you to a
-{{ 'vs Dealer' if table.mode == 'dealer' else 'winner-takes-the-pot' }}
+{{ {'dealer':'vs Dealer','pot':'winner-takes-the-pot','final':'👑 FINAL SHOWDOWN'}[table.mode] }}
 3 Card Poker table ({{ table.players|length }} seated)</span>
 <form method="post" action="{{ url_for('poker_table_action', table_id=table.id) }}" style="display:inline">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1242,7 +1542,14 @@ You add them with their code:</p>
 {% for friend in friends %}
 <div class="row"><span>{{ '🟢' if friend.online else '⚪' }}
 {% if friend.vip %}<span class="vip">👑 {{ friend.username }}</span>{% else %}<strong>{{ friend.username }}</strong>{% endif %}
-<span class="muted">{{ 'online now' if friend.online else 'offline' }}</span></span>
+<span class="muted">{{ friend.last_online }}</span></span>
+{% if account.vip and friend.vip %}
+<form method="post" action="{{ url_for('poker_create') }}" style="display:inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="mode" value="final">
+<input type="hidden" name="invite" value="{{ friend.username }}">
+<button type="submit">👑 Final Showdown</button></form>
+{% endif %}
 <form method="post" action="{{ url_for('friends_remove') }}" style="display:inline">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="username" value="{{ friend.username }}">
@@ -1275,7 +1582,11 @@ Your friend code: <strong style="letter-spacing:3px">{{ account.friend_code }}</
 (dealer needs Queen-high to qualify). Works solo too.</label><br>
 <label><input class="check" type="radio" name="mode" value="pot">
 <strong>Winner takes the pot</strong> — friends play against each other,
-best hand wins everyone's bets. Needs at least 2 players.</label>
+best hand wins everyone's bets. Needs at least 2 players.</label><br>
+<label><input class="check" type="radio" name="mode" value="final">
+<strong>👑 Final Showdown</strong> — VIP vs VIP friend, 1v1. Both players
+confirm, then <strong>ALL</strong> of both players' money goes in the pot.
+Winner takes all. No folding.</label>
 <h3>Invite friends</h3>
 {% for friend in friends %}
 <label><input class="check" type="checkbox" name="invite" value="{{ friend.username }}">
@@ -1288,7 +1599,7 @@ or create a vs Dealer table and play solo.</p>{% endfor %}
 <div class="card"><h2>Invites for you</h2>
 {% for table in invites %}
 <div class="row"><span><strong>{{ table.host }}</strong>'s
-{{ 'vs Dealer' if table.mode == 'dealer' else 'winner-takes-the-pot' }} table
+{{ {'dealer':'vs Dealer','pot':'winner-takes-the-pot','final':'👑 FINAL SHOWDOWN'}[table.mode] }} table
 ({{ table.players|length }} seated: {{ table.players|join(', ') }})</span>
 <form method="post" action="{{ url_for('poker_table_action', table_id=table.id) }}" style="display:inline">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1302,7 +1613,7 @@ or create a vs Dealer table and play solo.</p>{% endfor %}
 <div class="card"><h2>Your tables</h2>
 {% for table in my_tables %}
 <p><a class="btn" href="{{ url_for('poker_table', table_id=table.id) }}">Open table</a>
-{{ 'Vs Dealer' if table.mode == 'dealer' else 'Winner takes the pot' }} ·
+{{ {'dealer':'Vs Dealer','pot':'Winner takes the pot','final':'👑 FINAL SHOWDOWN'}[table.mode] }} ·
 host {{ table.host }} · {{ table.players|length }} seated · {{ table.phase }}</p>
 {% endfor %}</div>
 {% endif %}
@@ -1366,13 +1677,13 @@ async function act(action, extra){
 
 function render(t){
   const keep = {};
-  for (const id of ['ante','pair-plus','invite-select']) {
+  for (const id of ['ante','pair-plus','invite-select','chat-input']) {
     const el = document.getElementById(id);
     if (el) keep[id] = el.value;
   }
   const me = t.players.find(p => p.username === t.me);
   const myBet = me ? me.bet : null;
-  let h = `<h1>🃏 3 Card Poker — ${t.mode==='dealer' ? 'Vs Dealer' : 'Winner Takes the Pot'}</h1>`;
+  let h = `<h1>🃏 3 Card Poker — ${t.mode==='dealer' ? 'Vs Dealer' : t.mode==='final' ? '👑 FINAL SHOWDOWN' : 'Winner Takes the Pot'}</h1>`;
   h += `<p>Host: <strong>${esc(t.host)}</strong> · Round ${t.round} · Phase: <strong>${esc(t.phase)}</strong>`;
   if (t.pot > 0) h += ` · Pot/bets: <strong>${fmt(t.pot)}</strong>`;
   h += `<br>Your balance: <strong>${fmt(t.my_balance)}</strong></p>`;
@@ -1390,6 +1701,7 @@ function render(t){
     const isMe = p.username === t.me;
     h += `<div class="card" style="box-shadow:none;border:1px solid #ddd">`;
     h += `<h3>${p.online ? '🟢' : '⚪'} ${p.vip ? '👑 ' : ''}${esc(p.username)}${isMe ? ' (you)' : ''}${p.is_host ? ' · host' : ''}${p.seated ? '' : ' · left'}</h3>`;
+    if (t.mode === 'final') h += `<p>Balance: <strong>${fmt(p.balance)}</strong>${t.phase==='confirm' ? (p.confirmed ? ' · 👑 CONFIRMED ALL IN' : ' · waiting to confirm…') : ''}</p>`;
     if (p.bet) {
       h += '<div class="hand">';
       if (p.bet.hand) { for (const c of p.bet.hand) h += cardHtml(c); }
@@ -1456,10 +1768,34 @@ function render(t){
     for (const name of t.inviteable_friends) h += `<option value="${esc(name)}">${esc(name)}</option>`;
     h += `</select><button class="secondary" onclick="act('invite',{username:document.getElementById('invite-select').value})">Invite friend</button></div>`;
   }
+  if (t.phase==='confirm' && t.am_seated) {
+    const iConfirmed = t.confirmations.includes(t.me);
+    h += `<div class="flash"><strong>⚠️ FINAL SHOWDOWN:</strong> confirming throws
+      <strong>ALL your money (${fmt(t.my_balance)})</strong> into the pot.
+      Best 3-card hand wins everything. There is no folding.</div>`;
+    if (!iConfirmed) {
+      h += `<div class="row"><button class="danger" onclick="if(confirm('Throw ALL your money (' + fmt(t.my_balance) + ') into the pot? Winner takes all!'))act('confirm_allin')">👑 CONFIRM — ALL IN</button>
+        <button class="secondary" onclick="act('decline_allin')">Decline</button></div>`;
+    } else {
+      h += '<p class="muted">You confirmed. Waiting for your friend to confirm…</p>';
+    }
+  }
   if (t.phase==='lobby') h += '<p class="muted">Waiting in the lobby. The host starts the round when everyone is in.</p>';
   if (t.phase==='betting' && myBet) h += '<p class="muted">Bet placed — waiting for the other players…</p>';
   if (t.phase==='deciding' && myBet && myBet.decided) h += '<p class="muted">Waiting for the other players to decide…</p>';
 
+  h += '<h3>💬 Table chat</h3><div id="chat-box" style="max-height:220px;overflow-y:auto;border:1px solid #ddd;border-radius:10px;padding:10px;margin-bottom:8px">';
+  if (t.chat && t.chat.length) {
+    for (const m of t.chat) h += `<p style="margin:4px 0"><strong>${esc(m.sender)}:</strong> ${esc(m.text)}</p>`;
+  } else {
+    h += '<p class="muted">No messages yet — say hi!</p>';
+  }
+  h += '</div>';
+  if (t.am_seated) {
+    h += `<form id="chat-form" class="row">
+      <input id="chat-input" maxlength="300" placeholder="Chat with your friends at the table…" style="flex:1;width:auto;margin:0">
+      <button type="submit">Send</button></form>`;
+  }
   if (t.log.length) {
     h += '<h3>Table log</h3>' + t.log.slice().reverse().map(m=>`<p class="muted">${esc(m)}</p>`).join('');
   }
@@ -1470,6 +1806,15 @@ function render(t){
     const el = document.getElementById(id);
     if (el && keep[id] !== '') el.value = keep[id];
   }
+  const chatBox = document.getElementById('chat-box');
+  if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+  const chatForm = document.getElementById('chat-form');
+  if (chatForm) chatForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const input = document.getElementById('chat-input');
+    const text = input.value.trim();
+    if (text) { input.value = ''; act('chat', {text}); }
+  });
   const form = document.getElementById('bet-form');
   if (form) form.addEventListener('submit', e => {
     e.preventDefault();
@@ -1507,6 +1852,25 @@ app.jinja_env.globals.update(money=money, hand_value=hand_value)
 @app.context_processor
 def inject_csrf():
     return {"csrf_token": lambda: session.setdefault("csrf_token", secrets.token_hex(16))}
+
+
+@app.before_request
+def refresh_presence():
+    """Keep last_seen fresh (at most one write per minute per session)."""
+    username = session.get("username")
+    if not username or request.path == "/healthz":
+        return
+    now = time.time()
+    if now - float(session.get("presence_written") or 0) < 60:
+        return
+    session["presence_written"] = now
+    try:
+        with state_transaction() as state:
+            canonical = find_username(state, username)
+            if canonical:
+                state["accounts"][canonical]["last_seen"] = now
+    except Exception:
+        app.logger.exception("Could not refresh presence")
 
 
 @app.before_request
@@ -1638,6 +2002,12 @@ def index():
             powerups=POWERUPS,
             vip_price=VIP_PRICE,
             leaderboard=leaderboard,
+            pirate_token_image=PIRATE_TOKEN_IMAGE,
+            pirate_token_value=PIRATE_TOKEN_VALUE,
+            friends=[
+                name for name in account.get("friends", [])
+                if name in state["accounts"]
+            ],
         )
 
 
@@ -1941,6 +2311,7 @@ def _friends_view(state, username, account):
                 "username": name,
                 "vip": bool(other.get("vip")),
                 "online": is_online(other),
+                "last_online": last_online_text(other),
             })
     friends.sort(key=lambda f: (not f["online"], f["username"].lower()))
     invites = [
@@ -1952,6 +2323,55 @@ def _friends_view(state, username, account):
         if username in table.get("players", [])
     ]
     return friends, invites, my_tables
+
+
+@app.post("/pirate-token/redeem")
+@login_required
+def pirate_token_redeem():
+    target = request.form.get("target", "self")
+    with state_transaction() as state:
+        username, account = current_account(state)
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+        if int(account.get("pirate_tokens") or 0) < 1:
+            flash("You don't have a Pirate Token.", "error")
+            return redirect(url_for("index"))
+        if target == "self":
+            recipient_name = username
+        else:
+            recipient_name = find_username(state, target)
+            if recipient_name is None or recipient_name not in account.get(
+                "friends", []
+            ):
+                flash("You can only give the money to a friend.", "error")
+                return redirect(url_for("index"))
+        account["pirate_tokens"] = int(account["pirate_tokens"]) - 1
+        recipient = state["accounts"][recipient_name]
+        recipient["balance"] = round(
+            recipient["balance"] + PIRATE_TOKEN_VALUE, 2
+        )
+        if recipient_name == username:
+            flash(
+                f"🏴‍☠️ Pirate Token cashed in: "
+                f"+{money(PIRATE_TOKEN_VALUE)}!"
+            )
+        else:
+            state["messages"].append({
+                "sender": username,
+                "recipient": recipient_name,
+                "message": (
+                    f"🏴‍☠️ I cashed in a Pirate Token for you: "
+                    f"+{money(PIRATE_TOKEN_VALUE)}!"
+                ),
+                "read": False,
+                "date": str(date.today()),
+            })
+            flash(
+                f"🏴‍☠️ Sent {money(PIRATE_TOKEN_VALUE)} to "
+                f"{recipient_name} with your Pirate Token!"
+            )
+    return redirect(url_for("index"))
 
 
 @app.get("/friends")
@@ -2111,7 +2531,7 @@ def poker():
 @login_required
 def poker_create():
     mode = request.form.get("mode", "dealer")
-    if mode not in ("dealer", "pot"):
+    if mode not in ("dealer", "pot", "final"):
         mode = "dealer"
     with state_transaction() as state:
         username, account = current_account(state)
@@ -2119,6 +2539,9 @@ def poker_create():
             session.clear()
             return redirect(url_for("login"))
         account["last_seen"] = time.time()
+        if mode == "final" and not account.get("vip"):
+            flash("👑 Final Showdown is for VIP members only.", "error")
+            return redirect(url_for("poker"))
         invited = [
             name for name in request.form.getlist("invite")
             if name in account.get("friends", []) and name in state["accounts"]
@@ -2181,6 +2604,8 @@ def _poker_action(state, table, username, account, action):
             raise PokerError("Wait for the next round to join.")
         if len(players) >= POKER_MAX_PLAYERS:
             raise PokerError("This table is full.")
+        if table["mode"] == "final" and not account.get("vip"):
+            raise PokerError("👑 Final Showdown is VIP vs VIP only.")
         table["invited"].remove(username)
         players.append(username)
         table_log(table, f"{username} joined the table")
@@ -2221,6 +2646,13 @@ def _poker_action(state, table, username, account, action):
         if table["host"] == username:
             table["host"] = players[0]
             table_log(table, f"{players[0]} is now the host")
+        if table["phase"] == "confirm":
+            table["confirmations"] = [
+                name for name in table.get("confirmations", [])
+                if name in players
+            ]
+            if len(players) < 2:
+                table["phase"] = "lobby"
         maybe_deal(state, table)
         maybe_showdown(state, table)
     elif action == "close":
@@ -2237,6 +2669,32 @@ def _poker_action(state, table, username, account, action):
                 "Winner-takes-the-pot needs at least 2 players. "
                 "Invite a friend first."
             )
+        if table["mode"] == "final":
+            if len(players) != 2:
+                raise PokerError(
+                    "👑 Final Showdown is 1v1 — exactly 2 players."
+                )
+            other_name = players[0] if players[1] == table["host"] else players[1]
+            host_account = state["accounts"][table["host"]]
+            other_account = state["accounts"].get(other_name, {})
+            if not host_account.get("vip") or not other_account.get("vip"):
+                raise PokerError("👑 Final Showdown is VIP vs VIP only.")
+            if other_name not in host_account.get("friends", []):
+                raise PokerError("👑 Final Showdown is between friends.")
+            if host_account["balance"] <= 0 or other_account.get("balance", 0) <= 0:
+                raise PokerError("Both players need money to go all in.")
+            table["bets"] = {}
+            table["dealer_hand"] = []
+            table["dealer_hand_name"] = ""
+            table["confirmations"] = []
+            table["round"] = table.get("round", 0) + 1
+            table["phase"] = "confirm"
+            table_log(
+                table,
+                "👑 FINAL SHOWDOWN! Both players must confirm: "
+                "ALL your money goes in the pot, winner takes all!",
+            )
+            return
         table["bets"] = {}
         table["dealer_hand"] = []
         table["dealer_hand_name"] = ""
@@ -2317,6 +2775,57 @@ def _poker_action(state, table, username, account, action):
                 bet["decided"] = True
                 table_log(table, f"{name} didn't decide — auto-folded")
         settle_poker_table(state, table)
+    elif action == "confirm_allin":
+        require_seated()
+        if table["mode"] != "final" or phase != "confirm":
+            raise PokerError("No Final Showdown to confirm.")
+        if username not in table.setdefault("confirmations", []):
+            table["confirmations"].append(username)
+            table_log(
+                table,
+                f"👑 {username} CONFIRMED — all in with "
+                f"{money(account['balance'])}!",
+            )
+        if all(name in table["confirmations"] for name in players):
+            table["bets"] = {}
+            for name in players:
+                player_account = state["accounts"][name]
+                stake = round(float(player_account["balance"]), 2)
+                player_account["balance"] = 0
+                table["bets"][name] = {
+                    "ante": stake, "pair_plus": 0, "play": 0,
+                    "folded": False, "decided": True, "hand": [],
+                    "hand_name": "", "result": "",
+                    "pair_plus_result": "", "payout": 0,
+                }
+            table_log(
+                table,
+                f"👑 FINAL SHOWDOWN — {money(table_pot(table))} in the pot! "
+                "Winner takes ALL!",
+            )
+            deck = create_deck()
+            for name in players:
+                table["bets"][name]["hand"] = [
+                    deck.pop(), deck.pop(), deck.pop()
+                ]
+            settle_poker_table(state, table)
+    elif action == "decline_allin":
+        require_seated()
+        if table["mode"] != "final" or phase != "confirm":
+            raise PokerError("No Final Showdown to decline.")
+        table["confirmations"] = []
+        table["phase"] = "lobby"
+        table_log(table, f"{username} declined the Final Showdown. No money moved.")
+    elif action == "chat":
+        require_seated()
+        text = request.form.get("text", "").strip()[:300]
+        if not text:
+            raise PokerError("Type a message first.")
+        table.setdefault("chat", []).append(
+            {"sender": username, "text": text, "ts": time.time()}
+        )
+        table["chat"] = table["chat"][-100:]
+        table["updated"] = time.time()
     else:
         raise PokerError("Unknown action.")
 
