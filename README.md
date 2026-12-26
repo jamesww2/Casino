@@ -60,3 +60,27 @@ JamesWW2 $1,250), but both passwords start locked:
 The old terminal cheat code was removed, and power-ups are now opt-in per
 hand (tick them before dealing) instead of auto-consuming every power-up
 you own. Lucky Save / Royal Rescue are only consumed if they save a bust.
+
+## Friends + 3 Card Poker
+
+Every account gets a unique **4-digit friend code** (shown on the dashboard
+and Friends page). Add friends by entering their code; they accept the
+request on their Friends page. Friends show online/offline status.
+
+**3 Card Poker** (`/poker`) supports live multiplayer tables (the table page
+polls every 2 seconds, so everyone's screen stays in sync):
+
+- **Vs Dealer** — everyone at the table plays against the dealer (dealer
+  needs Queen-high to qualify; ante bonus for straight or better). Solo play
+  works too.
+- **Winner takes the pot** — friends play against each other; antes and play
+  bets go into the pot and the best hand among players who played wins it
+  all (ties split, everyone folding refunds antes).
+
+Both modes: min ante $1, optional Pair Plus side bet (pair 1:1, flush 3:1,
+straight 6:1, three of a kind 30:1, straight flush 40:1 — pays even if you
+fold), Play matches your ante or Fold. The host invites friends, starts
+rounds, and can force-deal/showdown if someone goes AFK (undecided players
+auto-fold). Tables idle for 6+ hours are cleaned up with unsettled bets
+refunded. Hand rankings: straight flush > three of a kind > straight >
+flush > pair > high card; A-2-3 is the lowest straight.
