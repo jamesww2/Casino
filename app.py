@@ -405,6 +405,7 @@ JACKPOT_START = 10000000
 JACKPOT_RESET = 0  # jackpot CLEARS to $0 when won, then climbs again
 JACKPOT_GROWTH_PER_SECOND = 25
 JACKPOT_WIN_CHANCE = 0.00001  # 0.001% — extremely rigged
+BOT_JACKPOT_WIN_CHANCE = 0.000000001  # bots: 0.0000001% per spin
 WHEEL_CONSOLATION = [0, 0, 0, 50, 0, 100, 0, 250, 0, 0, 500, 0]
 
 # =====================================================
@@ -790,6 +791,25 @@ def simulate_bots(state):
         if is_online(state["accounts"].get(spec["username"], {}))
         and not state["accounts"].get(spec["username"], {}).get("banned")
     ]
+    # Bots spin the jackpot wheel too — 0.0000001% chance each.
+    for name in random.sample(online_bots, min(3, len(online_bots))):
+        account = state["accounts"][name]
+        if account["balance"] < WHEEL_SPIN_COST:
+            continue
+        account["balance"] = round(account["balance"] - WHEEL_SPIN_COST, 2)
+        jackpot = materialize_jackpot(state) + WHEEL_SPIN_COST
+        state["jackpot_amount"] = jackpot
+        state["jackpot_updated"] = now
+        if account.get("force_win") or \
+                random.random() < BOT_JACKPOT_WIN_CHANCE:
+            account["balance"] = round(account["balance"] + jackpot, 2)
+            state.setdefault("jackpot_history", []).append(
+                f"{date.today()}: 🤖 {name} won {money(jackpot)}"
+            )
+            state["jackpot_history"] = state["jackpot_history"][-20:]
+            state["jackpot_amount"] = JACKPOT_RESET
+            state["jackpot_updated"] = now
+            record_result(state, name, "win")
     for name in random.sample(online_bots, min(6, len(online_bots))):
         account = state["accounts"][name]
         bet = random.choice([50, 100, 250, 500])

@@ -203,5 +203,5 @@ restarts until revoked; only the main ADMIN can grant or revoke it.
 **🎡 Jackpot Wheel** (`/wheel`): $5,000 per spin, jackpot starts at
 $10,000,000 and grows every second plus every spin cost. Extremely rigged
 (0.001% jackpot chance, small consolation prizes) — but Force Win
-guarantees the jackpot, which then clears to $0 and climbs again. Admins can set the
-jackpot amount from Global tools.
+guarantees the jackpot, which then clears to $0 and climbs again. Bots spin too, with a 0.0000001% jackpot chance per spin. Admins can
+set the jackpot amount from Global tools.
