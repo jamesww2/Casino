@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: casino
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # gunicorn.conf.py binds 0.0.0.0:$PORT (Render sets $PORT)
+    startCommand: gunicorn app:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SECRET_KEY
+        generateValue: true
+      # Set this yourself in the Render dashboard (do not commit a value).
+      # It enables the ADMIN login; then reset JamesWW2's password in /admin.
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Optional but recommended: add a Render Postgres database and set
+      # DATABASE_URL to its internal connection string so accounts and
+      # balances survive redeploys. Without it the app uses local SQLite,
+      # which resets when Render replaces the filesystem.
+      - key: DATABASE_URL
+        sync: false
