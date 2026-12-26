@@ -396,6 +396,16 @@ LOOTBOX_PRIZES = [
 ]
 
 # =====================================================
+# 💸 PAYOUTS — EDIT THESE!
+# =====================================================
+# Win a hand, win BIG: normal wins pay 2x your bet in profit
+# (so a $50,000 bet wins $100,000 profit + your bet back).
+# Blackjack pays 3x profit. VIP multipliers stack on top.
+WIN_PROFIT_MULTIPLIER = 2
+BLACKJACK_PROFIT_MULTIPLIER = 3
+POT_HOUSE_BONUS = 0.5  # pot winner gets pot + 50% house bonus
+
+# =====================================================
 # 🎡 JACKPOT WHEEL — EDIT THESE!
 # =====================================================
 # Extremely rigged. The jackpot starts at $10M, grows every second
@@ -407,7 +417,7 @@ JACKPOT_RESET = 0  # jackpot CLEARS to $0 when won, then climbs again
 JACKPOT_GROWTH_PER_SECOND = 4728.6864
 JACKPOT_WIN_CHANCE = 0.00001  # 0.001% — extremely rigged
 BOT_JACKPOT_WIN_CHANCE = 0.000000001  # bots: 0.0000001% per spin
-WHEEL_CONSOLATION = [0, 0, 0, 50, 0, 100, 0, 250, 0, 0, 500, 0]
+WHEEL_CONSOLATION = [0, 0, 0, 1000, 0, 2500, 0, 5000, 0, 0, 25000, 0]
 
 # =====================================================
 # 🏦 LOANS — EDIT THESE!
@@ -1491,7 +1501,8 @@ def settle_game(state, username):
             streak = record_result(state, username, "win")
             if streak >= 2:
                 notes.append(f"🔥 Win streak: {streak}!")
-            profit = bet * (1.5 if is_blackjack else 1) * multiplier
+            profit = bet * (BLACKJACK_PROFIT_MULTIPLIER if is_blackjack
+                            else WIN_PROFIT_MULTIPLIER) * multiplier
             account["balance"] += bet + profit
             if maybe_award_pirate_token(state, username):
                 notes.append(
@@ -1551,8 +1562,8 @@ def try_bust_save(state, username):
 
 POKER_MAX_PLAYERS = 6
 POKER_MIN_ANTE = 1
-PAIR_PLUS_ODDS = {5: 40, 4: 30, 3: 6, 2: 3, 1: 1}  # by hand category
-ANTE_BONUS_ODDS = {5: 5, 4: 4, 3: 1}
+PAIR_PLUS_ODDS = {5: 100, 4: 50, 3: 20, 2: 10, 1: 5}  # by hand category
+ANTE_BONUS_ODDS = {5: 25, 4: 15, 3: 5}
 
 
 class PokerError(Exception):
@@ -1789,15 +1800,20 @@ def settle_poker_table(state, table):
                 bonus = round(bet["ante"] * bonus_odds, 2)
                 credit += bonus
                 notes.append(f"Ante bonus {money(bonus)} ({bonus_odds}:1)")
+            wagered = bet["ante"] + bet.get("play", 0)
             if force_win_on(state, username) and score <= dealer_score \
                     and qualifies:
-                credit += (bet["ante"] + bet.get("play", 0)) * 2
+                credit += wagered * (1 + WIN_PROFIT_MULTIPLIER)
                 notes.append("👑 FORCE WIN — beat the dealer!")
             elif not qualifies:
-                credit += bet["ante"] * 2 + bet.get("play", 0)
-                notes.append("Dealer didn't qualify — ante pays, play pushes")
+                credit += bet["ante"] * (1 + WIN_PROFIT_MULTIPLIER) \
+                    + bet.get("play", 0)
+                notes.append(
+                    "Dealer didn't qualify — ante pays "
+                    f"{WIN_PROFIT_MULTIPLIER}x, play pushes"
+                )
             elif score > dealer_score:
-                credit += (bet["ante"] + bet.get("play", 0)) * 2
+                credit += wagered * (1 + WIN_PROFIT_MULTIPLIER)
                 notes.append("Beat the dealer!")
             elif score == dealer_score:
                 credit += bet["ante"] + bet.get("play", 0)
@@ -1842,8 +1858,9 @@ def settle_poker_table(state, table):
             else:
                 best = max(scored.values())
                 winners = [u for u, s in scored.items() if s == best]
-            share = round(pot / len(winners), 2)
-            remainder = round(pot - share * len(winners), 2)
+            boosted_pot = round(pot * (1 + POT_HOUSE_BONUS), 2)
+            share = round(boosted_pot / len(winners), 2)
+            remainder = round(boosted_pot - share * len(winners), 2)
             for index, username in enumerate(winners):
                 credit = share + (remainder if index == 0 else 0)
                 account = state["accounts"][username]
@@ -1853,6 +1870,7 @@ def settle_poker_table(state, table):
                 )
                 bets[username]["result"] = (
                     f"🏆 Won the pot: {money(credit)} "
+                    f"(incl. house bonus) "
                     f"with {bets[username]['hand_name']}"
                 )
             for username, bet in bets.items():
@@ -1935,7 +1953,7 @@ def settle_blackjack_table(state, table):
             total <= 21 and (dealer_total > 21 or total > dealer_total)
         )
         if forced:
-            profit = wagered * multiplier
+            profit = wagered * WIN_PROFIT_MULTIPLIER * multiplier
             credit = round(wagered + profit, 2)
             account["balance"] = round(account["balance"] + credit, 2)
             bet["payout"] = credit
@@ -1947,7 +1965,8 @@ def settle_blackjack_table(state, table):
             if notes:
                 bet["result"] += "; " + "; ".join(notes)
         elif dealer_total > 21 or total > dealer_total:
-            profit = wagered * (1.5 if is_blackjack else 1) * multiplier
+            profit = wagered * (BLACKJACK_PROFIT_MULTIPLIER if is_blackjack
+                                else WIN_PROFIT_MULTIPLIER) * multiplier
             credit = round(wagered + profit, 2)
             account["balance"] = round(account["balance"] + credit, 2)
             bet["payout"] = credit
@@ -3519,10 +3538,10 @@ to match your ante if you want to play.</p>
 <p>Hand rankings: straight flush &gt; three of a kind &gt; straight &gt; flush
 &gt; pair &gt; high card. A-2-3 is the lowest straight.</p>
 <p><strong>Pair Plus</strong> side bet pays on your hand alone, win or fold:
-pair 1:1 · flush 3:1 · straight 6:1 · three of a kind 30:1 · straight flush 40:1.</p>
+pair 5:1 · flush 10:1 · straight 20:1 · three of a kind 50:1 · straight flush 100:1.</p>
 <p><strong>Vs Dealer:</strong> dealer needs Queen-high or better to qualify.
 If they don't, your ante pays 1:1 and your play bet pushes. Straight or better
-also wins an ante bonus (straight 1:1, trips 4:1, straight flush 5:1).</p>
+also wins an ante bonus (straight 5:1, trips 15:1, straight flush 25:1). Wins pay 2x your bet in profit!</p>
 <p><strong>Winner takes the pot:</strong> antes and play bets go in the pot,
 best hand among players who played wins it all. Ties split.</p></div>
 <script>
@@ -4157,10 +4176,10 @@ const ctx = canvas.getContext('2d');
 const SEGMENTS = [
   {label:'JACKPOT', color:'#ffd76a', text:'#7a5200'},
   {label:'$0', color:'#315c4d'}, {label:'$0', color:'#0d4a34'},
-  {label:'$50', color:'#7b2ff7'}, {label:'$0', color:'#315c4d'},
-  {label:'$100', color:'#00a2c2'}, {label:'$0', color:'#0d4a34'},
-  {label:'$250', color:'#c1121f'}, {label:'$0', color:'#315c4d'},
-  {label:'$0', color:'#0d4a34'}, {label:'$500', color:'#e36414'},
+  {label:'$1K', color:'#7b2ff7'}, {label:'$0', color:'#315c4d'},
+  {label:'$2.5K', color:'#00a2c2'}, {label:'$0', color:'#0d4a34'},
+  {label:'$5K', color:'#c1121f'}, {label:'$0', color:'#315c4d'},
+  {label:'$0', color:'#0d4a34'}, {label:'$25K', color:'#e36414'},
   {label:'$0', color:'#315c4d'},
 ];
 function fmt(n){return '$'+Number(n).toLocaleString(undefined,
@@ -5131,7 +5150,7 @@ def wheel_spin():
             segment = WHEEL_CONSOLATION.index(prize) + 1 \
                 if prize in WHEEL_CONSOLATION else 1
             # Map prize to a matching visual segment.
-            segment = {0: 1, 50: 3, 100: 5, 250: 7, 500: 10}.get(prize, 1)
+            segment = {0: 1, 1000: 3, 2500: 5, 5000: 7, 25000: 10}.get(prize, 1)
             if prize > WHEEL_SPIN_COST:
                 record_result(state, username, "win")
             elif prize == 0:

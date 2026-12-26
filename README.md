@@ -252,3 +252,8 @@ pages are gzipped. Requests no longer reload/re-save the whole database.
 profile pictures — emo/goth emoji pfps plus album-art pfps from the
 music playlist (Tool, Metallica, Sabbath, etc). Pfps show on the
 dashboard and leaderboard; tap a leaderboard name to view their profile.
+
+**Payouts boosted**: normal wins pay 2x bet in profit, blackjack 3x
+(VIP multipliers stack), poker Pair Plus up to 100:1, ante bonuses up
+to 25:1, pot winners get a 50% house bonus, wheel consolation prizes
+up to $25,000. Editable in the PAYOUTS section near the top of app.py.
