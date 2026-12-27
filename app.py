@@ -447,7 +447,7 @@ BOTS = [
     {"username": "PiratePete", "vip": False, "balance": 25000},
 ]
 # Only around 10 background players total.
-BOT_COUNT = 320
+BOT_COUNT = 1250
 _BOT_NAME_PARTS = [
     ("Ace", "High"), ("Card", "Shark"), ("Chip", "Chaser"),
     ("Dice", "Roller"), ("Flush", "Finder"), ("Gold", "Rush"),
@@ -512,6 +512,18 @@ for _first in _FIRST_NAMES:
             break
     if len(BOTS) >= BOT_COUNT:
         break
+_suffix = 2
+while len(BOTS) < BOT_COUNT:
+    for _first in _FIRST_NAMES:
+        _name = f"{_first}{_suffix}"
+        if _name in _existing:
+            continue
+        _existing.add(_name)
+        BOTS.append({"username": _name, "vip": _suffix % 11 == 0,
+                     "balance": 3000 + (_suffix * 2917) % 120000})
+        if len(BOTS) >= BOT_COUNT:
+            break
+    _suffix += 1
 # Players message JamesWW2 if they see "account locked" / need a reset.
 BOT_PASSWORD_RESET_MESSAGES = [
     "hey JamesWW2, it says account locked 😭 can you reset my password pls",
@@ -977,6 +989,8 @@ def ensure_bots(state):
         wave = math.sin(now / 900) * 70 + math.sin(now / 211) * 35
         spike = random.choice([0, 0, 0, 60, -50, 90])
         target = int(190 + wave + spike + random.randint(-15, 15))
+        if time.time() < float(state.get("abuse_surge_until") or 0):
+            target = random.randint(1020, 1180)
         state["bot_online_target"] = max(
             60, min(len(bots), target))
     online_count = int(state.get("bot_online_target") or 190)
@@ -1737,6 +1751,10 @@ def settle_game(state, username):
                 * payout_boost(account)
             elif account.get("vip"):
                 multiplier *= 2
+            if time.time() < float(state.get("abuse_10x_until") or 0):
+                multiplier *= 10
+            if time.time() < float(state.get("abuse_free_until") or 0):
+                multiplier *= 50000
             if not account.get("godly"):
                 if game["flags"].get("double_profit"):
                     multiplier *= 2
@@ -2702,6 +2720,7 @@ BASE = """
   border-radius:14px;box-shadow:var(--shadow);padding:8px;min-width:210px;z-index:40}
  details.more .menu a{display:block;color:var(--ink);padding:10px 12px;
   border-radius:9px;font-weight:600}
+ details.more .menu-label{padding:10px 14px 2px;font-size:11px;letter-spacing:2px;color:var(--gold);text-transform:uppercase}
  details.more .menu a:hover{background:#2a2100;color:var(--gold2)}
  main{max-width:1020px;margin:26px auto;padding:0 16px 56px}
  h1{font-size:30px;margin:0 0 10px;letter-spacing:-.3px}
@@ -2829,11 +2848,14 @@ BASE = """
  <a href="{{ url_for('friends') }}">Friends</a>
  <details class="more"><summary>More ▾</summary>
   <div class="menu">
+   <div class="menu-label">🖤 You</div>
    <a href="{{ url_for('profile') }}">🖤 My Profile</a>
+   <div class="menu-label">🎰 Games</div>
    <a href="{{ url_for('slots') }}">🎰 Slots</a>
    <a href="{{ url_for('roulette') }}">🎯 Roulette</a>
    <a href="{{ url_for('crash') }}">📈 Crash</a>
    <a href="{{ url_for('scratch') }}">🎟️ Scratch Cards</a>
+   <div class="menu-label">👥 Social &amp; Events</div>
    <a href="{{ url_for('global_chat') }}">💬 Global Chat</a>
    <a href="{{ url_for('tournament') }}">🏆 Tournament</a>
    <a href="{{ url_for('bot_betting') }}">🤖 Bet on Players</a>
@@ -2868,6 +2890,12 @@ BASE = """
 </nav></header>
 {% if golden %}<div class="flash" style="text-align:center;font-size:18px">
 🌟 GOLDEN HOUR — all payouts DOUBLED!</div>{% endif %}
+{% if abuse_10x %}<div class="flash" style="text-align:center;font-size:20px">
+😈 ADMIN ABUSE — 10x PAYOUTS!</div>{% endif %}
+{% if abuse_free %}<div class="flash" style="text-align:center;font-size:22px">
+😈 ADMIN ABUSE — EVERYTHING FREE + 50,000x PROFITS!</div>{% endif %}
+{% if abuse_surge %}<div class="flash" style="text-align:center;font-size:18px">
+😈 ADMIN ABUSE SURGE — 1,000+ players online!</div>{% endif %}
 {% if admin_abuse %}
 <div class="card" style="text-align:center;border:3px solid #ffd76a;
 background:linear-gradient(135deg,#2a2100,#000)">
@@ -3708,7 +3736,18 @@ Best run while the server is OFF.</span>
 <button name="action" value="milestone_reset" class="danger confirm-first" type="submit">Reset milestone</button>
 <button name="action" value="close_all_tables" class="danger confirm-first" type="submit">Close all tables (refund bets)</button>
 <button name="action" value="set_jackpot" class="secondary" type="submit">Set jackpot to amount</button>
-<button name="action" value="admin_abuse" type="submit">😈 ADMIN ABUSE: $1M to everyone (once)</button>
+</div></div>
+<div class="action-group" style="border:2px solid #a4262c;border-radius:14px;padding:14px"><h4>😈 ADMIN ABUSE — make it fun, get people on</h4>
+<div class="row">
+<button name="action" value="admin_abuse" type="submit">💰 $1M to everyone (once)</button>
+<button name="action" value="abuse_surge" type="submit">👥 Player surge: 1,000+ online (30 min)</button>
+<button name="action" value="abuse_10x" type="submit">📈 10x payouts (15 min)</button>
+<button name="action" value="abuse_golden" type="submit">🌟 Golden Hour now</button>
+<button name="action" value="abuse_lootbox" type="submit">🎁 Free lootbox for everyone</button>
+<button name="action" value="abuse_jackpot" type="submit">🎡 Jackpot +$100M</button>
+<button name="action" value="abuse_token" type="submit">🏴‍☠️ Pirate Token for everyone</button>
+<button name="action" value="abuse_free" type="submit">🆓 EVERYTHING FREE + 50,000x profits (2 min)</button>
+<button name="action" value="abuse_mega" class="danger" type="submit">☠️ MEGA ADMIN ABUSE (everything)</button>
 </div></div>
 </form></div>
 
@@ -5298,7 +5337,13 @@ def inject_golden():
         and username in state.get("accounts", {})
     )
     return {"golden": golden_hour_active(state),
-            "admin_abuse": abuse if show_abuse else None}
+            "admin_abuse": abuse if show_abuse else None,
+            "abuse_10x": time.time() < float(
+                state.get("abuse_10x_until") or 0),
+            "abuse_surge": time.time() < float(
+                state.get("abuse_surge_until") or 0),
+            "abuse_free": time.time() < float(
+                state.get("abuse_free_until") or 0)}
 app.jinja_loader = DictLoader(TEMPLATES)
 
 
@@ -6069,16 +6114,18 @@ def buy_godly():
             return redirect(url_for("login"))
         if account.get("godly"):
             flash("You are already ✨ GODLY.")
-        elif account["balance"] < GODLY_PRICE:
+        elif account["balance"] < GODLY_PRICE and \
+                not abuse_free_active(state):
             flash(
                 f"GODLY costs {money(GODLY_PRICE)} — you have "
                 f"{money(account['balance'])}.",
                 "error",
             )
         else:
-            account["balance"] = round(
-                account["balance"] - GODLY_PRICE, 2
-            )
+            if not abuse_free_active(state):
+                account["balance"] = round(
+                    account["balance"] - GODLY_PRICE, 2
+                )
             account["godly"] = True
             account["vip"] = True
             flash(
@@ -6114,6 +6161,11 @@ def _bet_amount():
         return 0
 
 
+def abuse_free_active(state):
+    return time.time() < float(
+        (state or {}).get("abuse_free_until") or 0)
+
+
 def golden_hour_active(state):
     return time.time() < float(state.get("golden_until") or 0)
 
@@ -6122,6 +6174,12 @@ def _game_payout(account, profit, state=None):
     state = state or _CURRENT_STATE.get("state")
     if state is not None and golden_hour_active(state):
         profit *= 2
+    if state is not None and time.time() < float(
+            state.get("abuse_10x_until") or 0):
+        profit *= 10
+    if state is not None and time.time() < float(
+            state.get("abuse_free_until") or 0):
+        profit *= 50000
     if account.get("godly"):
         return profit * (GODLY_PAYOUT_MULTIPLIER / WIN_PROFIT_MULTIPLIER) \
             * payout_boost(account)
@@ -6305,6 +6363,8 @@ def scratch_buy():
             request.form.get("card_type", "bronze"),
             SCRATCH_CARDS["bronze"],
         )
+        if abuse_free_active(state):
+            card_type = dict(card_type, cost=0)
         if account["balance"] < card_type["cost"]:
             flash(
                 f"{card_type['label']} cards cost "
@@ -6616,16 +6676,18 @@ def claim_daily():
 def buy_prestige():
     with state_transaction() as state:
         username, account = current_account(state)
-        if account["balance"] < PRESTIGE_PRICE:
+        if account["balance"] < PRESTIGE_PRICE and \
+                not abuse_free_active(state):
             flash(
                 f"Prestige costs {money(PRESTIGE_PRICE)} — you have "
                 f"{money(account['balance'])}.",
                 "error",
             )
         else:
-            account["balance"] = round(
-                account["balance"] - PRESTIGE_PRICE, 2
-            )
+            if not abuse_free_active(state):
+                account["balance"] = round(
+                    account["balance"] - PRESTIGE_PRICE, 2
+                )
             account["prestige"] = int(account.get("prestige") or 0) + 1
             account["godly"] = True
             account["vip"] = True
@@ -6937,10 +6999,13 @@ def clan_create():
         clans_state = state.setdefault("clans", {})
         if not name or name in clans_state:
             flash("Pick a unique clan name.", "error")
-        elif account["balance"] < 100000:
+        elif account["balance"] < 100000 and \
+                not abuse_free_active(state):
             flash("Creating a clan costs $100,000.", "error")
         else:
-            account["balance"] = round(account["balance"] - 100000, 2)
+            if not abuse_free_active(state):
+                account["balance"] = round(
+                    account["balance"] - 100000, 2)
             clans_state[name] = {"name": name, "bank": 100000,
                                  "members": [username]}
             account["clan"] = name
@@ -7081,8 +7146,9 @@ def buy_pet():
     with state_transaction() as state:
         username, account = current_account(state)
         pet = request.form.get("pet", "")
-        if pet in PETS and account["balance"] >= PETS[pet]:
-            account["balance"] = round(account["balance"] - PETS[pet], 2)
+        price = 0 if abuse_free_active(state) else PETS.get(pet, 0)
+        if pet in PETS and account["balance"] >= price:
+            account["balance"] = round(account["balance"] - price, 2)
             account["pet"] = pet
             flash(f"{pet} is your pet now!")
         else:
@@ -8432,6 +8498,55 @@ def admin():
                 flash(
                     "↩️ Hard wipe undone — all player data restored."
                 )
+                return redirect(url_for("admin"))
+            if action in ("abuse_surge", "abuse_10x", "abuse_golden",
+                          "abuse_lootbox", "abuse_jackpot",
+                          "abuse_token", "abuse_mega", "abuse_free"):
+                chat = state.setdefault("global_chat", [])
+                def announce(text):
+                    chat.append({"sender": "ADMIN", "text": text,
+                                 "ts": time.time()})
+                if action in ("abuse_surge", "abuse_mega"):
+                    state["abuse_surge_until"] = time.time() + 1800
+                    state["bot_online_target"] = 1080
+                    announce("😈 ADMIN ABUSE SURGE! 1,000+ players "
+                             "flooding in!")
+                if action in ("abuse_10x", "abuse_mega"):
+                    state["abuse_10x_until"] = time.time() + 900
+                    announce("😈 ADMIN ABUSE! 10x PAYOUTS for "
+                             "15 minutes!")
+                if action in ("abuse_golden", "abuse_mega"):
+                    state["golden_until"] = time.time() + 3600
+                    announce("🌟 GOLDEN HOUR! All payouts DOUBLED!")
+                if action in ("abuse_lootbox", "abuse_mega"):
+                    for other in state["accounts"].values():
+                        other["free_lootboxes"] = int(
+                            other.get("free_lootboxes") or 0) + 1
+                    announce("😈 ADMIN ABUSE! Free lootbox for "
+                             "everyone!")
+                if action in ("abuse_jackpot", "abuse_mega"):
+                    state["jackpot_amount"] = float(
+                        state.get("jackpot_amount") or 0) + 100000000
+                    announce("😈 ADMIN ABUSE! Jackpot +$100,000,000!")
+                if action in ("abuse_token", "abuse_mega"):
+                    for other in state["accounts"].values():
+                        other["pirate_tokens"] = int(
+                            other.get("pirate_tokens") or 0) + 1
+                    announce("😈 ADMIN ABUSE! Pirate Token for "
+                             "everyone!")
+                if action in ("abuse_free", "abuse_mega"):
+                    state["abuse_free_until"] = time.time() + 120
+                    announce("😈 ADMIN ABUSE! EVERYTHING IS FREE "
+                             "+ 50,000x PROFITS for 2 minutes!")
+                if action == "abuse_mega":
+                    state["admin_abuse"] = {
+                        "active": True, "amount": 1000000,
+                        "claimed": [], "started": time.time(),
+                    }
+                    announce("☠️ MEGA ADMIN ABUSE!!! $1M claim "
+                             "prompt for everyone!")
+                state["global_chat"] = chat[-100:]
+                flash(f"😈 Admin abuse fired: {action}")
                 return redirect(url_for("admin"))
             if action == "admin_abuse":
                 state["admin_abuse"] = {

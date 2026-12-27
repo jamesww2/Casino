@@ -287,3 +287,9 @@ events, Golden Hour (random double payouts), Clans, Trading Market,
 referrals ($100k both), Pets, Trophy Room, Season Pass. Background
 players up to 320 with dips/spikes online; Admin Panel has a player
 activity chart.
+
+**😈 Admin Abuse menu** (Admin Panel): $1M one-time claim, 1,000+
+player surge, 10x payouts, Golden Hour, free lootbox/token for
+everyone, jackpot +$100M, EVERYTHING FREE + 50,000x profits for
+2 minutes, and MEGA (all of it). Roster is 1,250 background players.
+Presence status (online/idle/offline) picker in the header.
