@@ -3684,7 +3684,11 @@ and poker win counts.</p>
  <div class="admin-stat"><div class="num">{{ stats.open_tables }}</div>Open tables</div>
  <div class="admin-stat"><div class="num">{{ stats.pirate_tokens }}</div>Pirate Tokens held</div>
 </div>
-<input id="player-search" placeholder="🔍 Search players…" style="max-width:420px;margin:0 auto">
+<form method="get" action="{{ url_for('admin') }}" data-no-ajax="1">
+<input name="q" id="player-search" placeholder="🔍 Search players… (Enter)"
+ value="{{ request.args.get('q','') }}" style="max-width:420px;margin:0 auto">
+</form>
+<p class="muted">Showing {{ players|length }} of {{ stats.accounts }} accounts — search to find anyone.</p>
 </div>
 
 <div class="card"><h2 style="text-align:center">🌍 Global tools</h2>
@@ -8803,7 +8807,7 @@ def admin():
                 flash(f"Invalid admin action: {action or '(no button value received)'}", "error")
             return redirect(url_for("admin"))
 
-        players = [
+        all_players = [
             {
                 "name": name,
                 "account": other,
@@ -8812,8 +8816,25 @@ def admin():
             }
             for name, other in sorted(state["accounts"].items())
         ]
+        query = request.args.get("q", "").strip().lower()
+        if query:
+            players = [
+                pl for pl in all_players
+                if query in pl["name"].lower()
+            ][:60]
+        else:
+            # Admins and humans first, then a sample — page stays fast
+            # with 1,250+ accounts. Search finds anyone.
+            players = sorted(
+                all_players,
+                key=lambda pl: (
+                    not pl["account"].get("admin"),
+                    bool(pl["account"].get("bot")),
+                    pl["name"].lower(),
+                ),
+            )[:60]
         stats = {
-            "accounts": len(players),
+            "accounts": len(all_players),
             "total_balance": round(
                 sum(p["account"].get("balance", 0) for p in players), 2
             ),
