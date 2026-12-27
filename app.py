@@ -841,6 +841,11 @@ def normalize_state(state):
     state.setdefault("jackpot_history", [])
     state.setdefault("community_pool", 0)
     state.setdefault("community_claims", {})
+    if "admin_abuse" not in state:
+        state["admin_abuse"] = {
+            "active": True, "amount": 1000000, "claimed": [],
+            "started": time.time(),
+        }
     state.setdefault("server_online", True)
     state.setdefault(
         "server_message",
@@ -2863,6 +2868,19 @@ BASE = """
 </nav></header>
 {% if golden %}<div class="flash" style="text-align:center;font-size:18px">
 🌟 GOLDEN HOUR — all payouts DOUBLED!</div>{% endif %}
+{% if admin_abuse %}
+<div class="card" style="text-align:center;border:3px solid #ffd76a;
+background:linear-gradient(135deg,#2a2100,#000)">
+<h1>😈 ADMIN ABUSE 😈</h1>
+<p class="big">The admin is feeling nice…</p>
+<p>Claim your free <strong>{{ money(admin_abuse.amount) }}</strong>!
+One time only — once you claim it, it's gone.</p>
+<form method="post" action="{{ url_for('claim_admin_abuse') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit" style="font-size:20px;padding:16px 34px">
+💰 CLAIM {{ money(admin_abuse.amount) }}</button></form>
+</div>
+{% endif %}
 <main>
 {% for category, message in get_flashed_messages(with_categories=true) %}
  <div class="flash {{ 'error' if category == 'error' else '' }}">{{ message }}</div>
@@ -3690,6 +3708,7 @@ Best run while the server is OFF.</span>
 <button name="action" value="milestone_reset" class="danger confirm-first" type="submit">Reset milestone</button>
 <button name="action" value="close_all_tables" class="danger confirm-first" type="submit">Close all tables (refund bets)</button>
 <button name="action" value="set_jackpot" class="secondary" type="submit">Set jackpot to amount</button>
+<button name="action" value="admin_abuse" type="submit">😈 ADMIN ABUSE: $1M to everyone (once)</button>
 </div></div>
 </form></div>
 
@@ -5271,7 +5290,15 @@ app.jinja_env.globals["avatar_html"] = avatar_html
 @app.context_processor
 def inject_golden():
     state = _CURRENT_STATE.get("state") or {}
-    return {"golden": golden_hour_active(state)}
+    abuse = state.get("admin_abuse") or {}
+    username = session.get("username")
+    show_abuse = bool(
+        abuse.get("active") and username
+        and username not in abuse.get("claimed", [])
+        and username in state.get("accounts", {})
+    )
+    return {"golden": golden_hour_active(state),
+            "admin_abuse": abuse if show_abuse else None}
 app.jinja_loader = DictLoader(TEMPLATES)
 
 
@@ -7099,6 +7126,26 @@ def set_presence():
     return redirect(request.referrer or url_for("index"))
 
 
+@app.post("/claim-admin-abuse")
+@login_required
+def claim_admin_abuse():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        abuse = state.get("admin_abuse") or {}
+        if abuse.get("active") and username not in abuse.get(
+                "claimed", []):
+            abuse.setdefault("claimed", []).append(username)
+            account["balance"] = round(
+                account["balance"] + abuse["amount"], 2)
+            flash(
+                f"😈 ADMIN ABUSE! +{money(abuse['amount'])} "
+                "claimed. Enjoy it."
+            )
+        else:
+            flash("Already claimed — it's gone.", "error")
+    return redirect(request.referrer or url_for("index"))
+
+
 @app.get("/profile")
 @login_required
 def profile():
@@ -8384,6 +8431,16 @@ def admin():
                 normalize_state(state)
                 flash(
                     "↩️ Hard wipe undone — all player data restored."
+                )
+                return redirect(url_for("admin"))
+            if action == "admin_abuse":
+                state["admin_abuse"] = {
+                    "active": True, "amount": 1000000,
+                    "claimed": [], "started": time.time(),
+                }
+                flash(
+                    "😈 ADMIN ABUSE started — everyone gets a "
+                    "one-time $1,000,000 claim prompt."
                 )
                 return redirect(url_for("admin"))
             if action == "enable_bots":
