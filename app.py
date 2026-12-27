@@ -2722,6 +2722,13 @@ BASE = """
   border-radius:9px;font-weight:600}
  details.more .menu-label{padding:10px 14px 2px;font-size:11px;letter-spacing:2px;color:var(--gold);text-transform:uppercase}
  details.more .menu a:hover{background:#2a2100;color:var(--gold2)}
+ details.more .menu{max-width:calc(100vw - 24px);max-height:72vh;overflow-y:auto}
+ @media (max-width:760px){
+  details.more .menu{position:fixed;left:12px;right:12px;top:auto;
+   margin-top:10px;min-width:0;width:auto}
+  nav{gap:10px;margin-left:0}
+  header{padding:10px 12px}
+ }
  main{max-width:1020px;margin:26px auto;padding:0 16px 56px}
  h1{font-size:30px;margin:0 0 10px;letter-spacing:-.3px}
  h2{font-size:21px;margin:0 0 12px;letter-spacing:-.2px}
