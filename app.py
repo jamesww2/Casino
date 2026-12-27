@@ -386,7 +386,7 @@ LOOTBOX_COST = 5000000  # $5 million per spin
 # When the whole community reaches this many wins, EVERY account
 # gets a free lootbox spin. Launch weekend goal:
 COMMUNITY_MILESTONE_WINS = 100
-COMMUNITY_POOL_MAX_PER_PERSON = 50000
+COMMUNITY_POOL_MAX_PER_PERSON = 10000000  # $10M per person
 COMMUNITY_MILESTONE_REWARD = "a free lootbox spin for everyone"
 
 LOOTBOX_PRIZES = [
@@ -1036,7 +1036,7 @@ def simulate_bots(state):
             state["jackpot_amount"] = JACKPOT_RESET
             state["jackpot_updated"] = now
             record_result(state, name, "win")
-    # Players take from the community money pool too (max $50k each).
+    # Players take from the community money pool too.
     pool = float(state.get("community_pool") or 0)
     if pool > 0:
         claims = state.setdefault("community_claims", {})
@@ -1052,7 +1052,8 @@ def simulate_bots(state):
                 continue
             take = round(min(
                 pool, allowance,
-                random.choice([1000, 2500, 5000, 10000, 25000, 50000]),
+                random.choice([100000, 250000, 500000, 1000000,
+                               2500000, 5000000]),
             ), 2)
             account = state["accounts"][name]
             account["balance"] = round(account["balance"] + take, 2)
