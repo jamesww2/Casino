@@ -2846,6 +2846,9 @@ BASE = """
  <a href="{{ url_for('poker') }}">Card Tables</a>
  <a href="{{ url_for('lootbox') }}">🎁 Lootbox</a>
  <a href="{{ url_for('friends') }}">Friends</a>
+ {% if session.get('is_admin') %}<a href="{{ url_for('admin') }}"
+  style="background:#ffd76a;color:#000;border-radius:10px;
+  padding:6px 12px;font-weight:900">🛠️ Admin</a>{% endif %}
  <details class="more"><summary>More ▾</summary>
   <div class="menu">
    <div class="menu-label">🖤 You</div>
