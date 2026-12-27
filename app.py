@@ -765,6 +765,7 @@ def default_account(username, password_hash, admin=False, **overrides):
         "biggest_win": 0,
         "season_claimed": [],
         "referred_by": "",
+        "presence": "auto",
         "display_name": "",
         "bio": "",
         "avatar": "",
@@ -990,9 +991,13 @@ def ensure_bots(state):
         if (i - start) % len(bots) < online_count \
                 and not account.get("banned"):
             account["last_seen"] = now
+            account["presence"] = (
+                "idle" if i % 5 == 0 else "online"
+            )
         elif float(account.get("last_seen") or 0) > now - 90:
             # This bot is in the offline part of the rotation.
             account["last_seen"] = now - 300 - (i * 37) % 3600
+            account["presence"] = "offline"
         if account.get("balance", 0) < 1000:
             account["balance"] = random.choice([5000, 10000, 25000])
         if not account.get("avatar"):
@@ -1835,11 +1840,31 @@ def find_by_friend_code(state, code):
     return None
 
 
+def presence_status(account):
+    """Manual status wins; auto follows recent activity."""
+    manual = (account or {}).get("presence", "auto")
+    if manual in ("online", "idle", "offline"):
+        return manual
+    ago = time.time() - float((account or {}).get("last_seen") or 0)
+    if ago < 90:
+        return "online"
+    if ago < 900:
+        return "idle"
+    return "offline"
+
+
 def is_online(account):
-    return time.time() - float(account.get("last_seen") or 0) < 90
+    return presence_status(account) in ("online", "idle")
 
 
 def last_online_text(account):
+    status = presence_status(account)
+    if status == "online":
+        return "🟢 Online"
+    if status == "idle":
+        return "🟡 Idle"
+    if (account or {}).get("presence") == "offline":
+        return "⚪ Offline"
     seen = float(account.get("last_seen") or 0)
     if not seen:
         return "never seen online"
@@ -2779,6 +2804,18 @@ BASE = """
 <header><a class="brand" href="{{ url_for('index') }}">♠ Royal Blackjack Casino</a>
 <nav>
 <span id="online-counter" title="Players online now">🟢 … online</span>
+{% if session.get('username') %}
+<form method="post" action="{{ url_for('set_presence') }}"
+ style="display:inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<select name="presence" onchange="this.form.requestSubmit()"
+ title="Your status" style="width:auto;padding:6px 8px;font-size:13px">
+<option value="auto" {{ 'selected' if session.get('presence','auto') == 'auto' }}>🟢 Auto</option>
+<option value="online" {{ 'selected' if session.get('presence') == 'online' }}>🟢 Online</option>
+<option value="idle" {{ 'selected' if session.get('presence') == 'idle' }}>🟡 Idle</option>
+<option value="offline" {{ 'selected' if session.get('presence') == 'offline' }}>⚪ Offline</option>
+</select></form>
+{% endif %}
 {% if session.get('username') %}
  <a href="{{ url_for('index') }}">Dashboard</a>
  <a href="{{ url_for('blackjack') }}">Blackjack</a>
@@ -5436,6 +5473,9 @@ def login():
                     session["card_back"] = account.get(
                         "card_back", "classic"
                     )
+                    session["presence"] = account.get(
+                        "presence", "auto"
+                    )
                     flash(f"Welcome, {username}!")
                     return redirect(url_for("index"))
     return render_template("login.html")
@@ -7043,6 +7083,20 @@ def season_claim():
         else:
             flash("Tier not unlocked yet.", "error")
     return redirect(url_for("pets"))
+
+
+@app.post("/presence")
+@login_required
+def set_presence():
+    with state_transaction() as state:
+        username, account = current_account(state)
+        status = request.form.get("presence", "auto")
+        if status in ("auto", "online", "idle", "offline"):
+            account["presence"] = status
+            session["presence"] = status
+            if status in ("online", "idle"):
+                account["last_seen"] = time.time()
+    return redirect(request.referrer or url_for("index"))
 
 
 @app.get("/profile")
