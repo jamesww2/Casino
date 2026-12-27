@@ -281,3 +281,9 @@ Scratch cards now have tiers (Bronze to Royal) plus the ☠️ ADMIN
 TICKET ($50M, 0.000002% chance to become admin). Admins can plant a
 secret guaranteed ADMIN ticket on any player from the panel — their
 next scratch card surprises them with admin.
+
+**Mega update 2**: Mines, Plinko, Coin Flip Duel, Dice, Heist + Boss
+events, Golden Hour (random double payouts), Clans, Trading Market,
+referrals ($100k both), Pets, Trophy Room, Season Pass. Background
+players up to 320 with dips/spikes online; Admin Panel has a player
+activity chart.
